@@ -134,3 +134,36 @@ test('POST /api/records creates a persistent record with discrepancy review', as
   const delRes = await fetch(`${baseUrl}/records/${record.id}`, { method: 'DELETE' });
   assert.strictEqual(delRes.status, 200);
 });
+
+test('Clean workspace lifecycle: reset clears records and activity, seed populates both', async () => {
+  // 1. Reset database
+  const resetRes = await fetch(`${baseUrl}/reset`, { method: 'POST' });
+  assert.strictEqual(resetRes.status, 200);
+
+  // 2. Verify 0 records
+  const recRes = await fetch(`${baseUrl}/records`);
+  const recData = await recRes.json();
+  assert.strictEqual(recData.pagination.total, 0);
+  assert.deepStrictEqual(recData.records, []);
+
+  // 3. Verify 0 activity logs (clean workspace)
+  const actRes = await fetch(`${baseUrl}/activity`);
+  const actData = await actRes.json();
+  assert.deepStrictEqual(actData, []);
+
+  // 4. Seed sample data
+  const seedRes = await fetch(`${baseUrl}/seed`, { method: 'POST' });
+  assert.strictEqual(seedRes.status, 200);
+
+  // 5. Verify records and activity are populated
+  const seededRec = await fetch(`${baseUrl}/records`);
+  const seededRecData = await seededRec.json();
+  assert.ok(seededRecData.pagination.total >= 5);
+
+  const seededAct = await fetch(`${baseUrl}/activity`);
+  const seededActData = await seededAct.json();
+  assert.ok(seededActData.length > 0);
+
+  // 6. Reset again to leave clean state
+  await fetch(`${baseUrl}/reset`, { method: 'POST' });
+});

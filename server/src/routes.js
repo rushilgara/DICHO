@@ -11,7 +11,8 @@ import {
 } from './elevenLabsService.js';
 import {
   generateAssistantResponse,
-  getSaveConfirmationMessage
+  getSaveConfirmationMessage,
+  detectDominantLanguage
 } from './conversationService.js';
 
 const router = express.Router();
@@ -67,7 +68,7 @@ router.post('/voice/transcribe', upload.single('audio'), async (req, res) => {
     res.json(transcription);
   } catch (err) {
     console.error('Transcription route error:', err);
-    res.status(500).json({
+    res.status(400).json({
       error: 'Failed to transcribe audio',
       message: err.message,
       fallback: true
@@ -97,9 +98,10 @@ router.post('/voice/speak', async (req, res) => {
     res.setHeader('Content-Length', audioBuffer.length);
     res.end(audioBuffer);
   } catch (err) {
-    console.error('TTS route error:', err);
-    res.status(500).json({
-      error: 'Failed to synthesize speech',
+    console.error('TTS route error:', err.message);
+    const statusCode = err.fallback ? 503 : 500;
+    res.status(statusCode).json({
+      error: 'Speech synthesis fallback',
       message: err.message,
       fallback: true
     });
@@ -139,16 +141,20 @@ router.get('/stats', (req, res) => {
 router.post('/extract', (req, res) => {
   try {
     const transcript = req.body.transcript || req.body.text;
-    const audio_language = req.body.audio_language || req.body.language || 'en-IN';
+    const requestedLanguage = req.body.audio_language || req.body.language || 'en-IN';
     if (!transcript) {
       return res.status(400).json({ error: 'Transcript is required' });
     }
 
-    const extraction = extractShipmentRecord(transcript, audio_language);
-    const assistant_response = generateAssistantResponse(extraction.data, audio_language, extraction.clarifications);
+    // Detect dominant language from the actual spoken transcript
+    const dominantLanguage = detectDominantLanguage(transcript, requestedLanguage);
+
+    const extraction = extractShipmentRecord(transcript, dominantLanguage);
+    const assistant_response = generateAssistantResponse(extraction.data, dominantLanguage, extraction.clarifications);
 
     res.json({
       ...extraction,
+      detected_language: dominantLanguage,
       assistant_response
     });
   } catch (err) {
@@ -408,9 +414,12 @@ router.delete('/records/:id', (req, res) => {
       return res.status(404).json({ error: 'Record not found' });
     }
 
+    // Cascade deletion of any reviews or activity logs referencing this deleted record
+    db.prepare('DELETE FROM discrepancy_reviews WHERE receiving_record_id = ?').run(req.params.id);
+    db.prepare('DELETE FROM activity_logs WHERE record_id = ?').run(req.params.id);
     db.prepare('DELETE FROM receiving_records WHERE id = ?').run(req.params.id);
-    logActivity('record_deleted', `Record ${existing.record_number} deleted`, `${existing.product_name}`, 'warning');
 
+    // Note: Do NOT log 'record_deleted' to activity_logs to prevent deleted records appearing in operational activity
     res.json({ message: 'Record deleted successfully', id: req.params.id });
   } catch (err) {
     console.error('Error deleting record:', err);
@@ -483,7 +492,15 @@ router.post('/discrepancies/:id/review', (req, res) => {
 router.get('/activity', (req, res) => {
   try {
     const limit = parseInt(req.query.limit || 15, 10);
-    const logs = db.prepare('SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT ?').all(limit);
+    // Return only active operational logs for existing records or general system logs
+    const logs = db.prepare(`
+      SELECT a.* FROM activity_logs a
+      LEFT JOIN receiving_records r ON a.record_id = r.id
+      WHERE a.type != 'record_deleted'
+        AND (a.record_id IS NULL OR r.id IS NOT NULL)
+      ORDER BY a.created_at DESC
+      LIMIT ?
+    `).all(limit);
     res.json(logs);
   } catch (err) {
     console.error('Error fetching activity:', err);

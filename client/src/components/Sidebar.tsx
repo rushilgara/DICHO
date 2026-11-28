@@ -11,7 +11,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 
-export type NavTab = 'overview' | 'new-receiving' | 'records' | 'discrepancies' | 'reports' | 'settings';
+export type NavTab = 'overview' | 'records' | 'discrepancies' | 'reports' | 'settings';
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -35,7 +35,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const navItems = [
     { id: 'overview' as NavTab, label: 'Overview', icon: LayoutDashboard },
-    { id: 'new-receiving' as NavTab, label: 'New Receiving', icon: Mic },
     { id: 'records' as NavTab, label: 'Records', icon: FileText },
     {
       id: 'discrepancies' as NavTab,
@@ -112,26 +111,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Bottom Section */}
       <div className="space-y-4 pt-4 border-t border-white/10">
-        {/* Voice Engine Indicator Badge */}
+        {/* Customer-facing operational status badge */}
         <div className="px-3.5 py-2 rounded-2xl bg-white/5 border border-white/5 flex items-center justify-between text-[11px]">
           <div className="flex items-center space-x-2">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                voiceEngineStatus?.configured ? 'bg-emerald-400 animate-pulse' : 'bg-gray-400'
-              }`}
-            />
-            <span className="text-gray-300 font-medium">
-              {voiceEngineStatus?.configured ? 'ElevenLabs Active' : 'Fallback Engine'}
-            </span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="text-gray-300 font-medium">Ready to record</span>
           </div>
-          <span className="text-gray-500 text-[10px]">
-            {voiceEngineStatus?.configured ? 'Scribe v3' : 'Local'}
-          </span>
+          <span className="text-gray-400 text-[10px]">Voice Active</span>
         </div>
 
         {/* Work Faster Prompt Card */}
         <div 
-          onClick={() => onTabChange('new-receiving')}
+          onClick={() => onTabChange('overview')}
           className="p-3.5 rounded-2xl bg-white/5 border border-white/5 hover:border-white/15 cursor-pointer transition-all duration-200 group"
         >
           <div className="flex items-center justify-between">

@@ -72,37 +72,8 @@ export function App() {
   const [recordToReview, setRecordToReview] = useState<ReceivingRecord | null>(null);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
 
-  // Active language: 'te-IN' | 'hi-IN' | 'en-IN'
-  const [language, setLanguage] = useState<'te-IN' | 'hi-IN' | 'en-IN'>('te-IN');
-
-  // Process transcript through deterministic extraction & conversational engine
-  const handleProcessTranscript = useCallback(
-    async (textToProcess: string) => {
-      const clean = textToProcess.trim();
-      if (!clean) return;
-
-      setIsProcessing(true);
-      setSavedRecordId(null);
-
-      try {
-        const res = await extractShipment(clean, language);
-        setExtractionResult(res);
-
-        if (res.success && res.data) {
-          setCurrentRecord(res.data);
-          if (res.assistant_response) {
-            setAssistantResponse(res.assistant_response);
-            playAssistantSpeech(res.assistant_response, language);
-          }
-        }
-      } catch (err: any) {
-        console.error('Shipment extraction error:', err);
-      } finally {
-        setIsProcessing(false);
-      }
-    },
-    [language]
-  );
+  // Active language: 'auto' | 'te-IN' | 'hi-IN' | 'en-IN'
+  const [language, setLanguage] = useState<'auto' | 'te-IN' | 'hi-IN' | 'en-IN'>('te-IN');
 
   // Hardware microphone recorder with ElevenLabs Scribe v3 & natural TTS
   const {
@@ -117,14 +88,50 @@ export function App() {
     playAssistantSpeech
   } = useVoiceRecorder({
     language,
-    onTranscriptReady: (spokenTranscript) => {
+    onTranscriptReady: (spokenTranscript, detectedLang) => {
       setTranscript(spokenTranscript);
-      handleProcessTranscript(spokenTranscript);
+      const effectiveLang = detectedLang || language;
+      if (detectedLang && language === 'auto') {
+        setLanguage(detectedLang as any);
+      }
+      handleProcessTranscript(spokenTranscript, effectiveLang);
     },
     onError: (err) => {
       console.warn('Voice recording notification:', err);
     }
   });
+
+  // Process transcript through deterministic extraction & conversational engine
+  const handleProcessTranscript = useCallback(
+    async (textToProcess: string, overrideLang?: string) => {
+      const clean = textToProcess.trim();
+      if (!clean) return;
+
+      setIsProcessing(true);
+      setSavedRecordId(null);
+
+      const targetLang = overrideLang || language;
+
+      try {
+        const res = await extractShipment(clean, targetLang);
+        setExtractionResult(res);
+
+        if (res.success && res.data) {
+          setCurrentRecord(res.data);
+          const responseLang = (res as any).detected_language || targetLang;
+          if (res.assistant_response) {
+            setAssistantResponse(res.assistant_response);
+            playAssistantSpeech(res.assistant_response, responseLang);
+          }
+        }
+      } catch (err: any) {
+        console.error('Shipment extraction error:', err);
+      } finally {
+        setIsProcessing(false);
+      }
+    },
+    [language, playAssistantSpeech]
+  );
 
   // Load database state from SQLite
   const loadInitialData = useCallback(async () => {
@@ -307,10 +314,6 @@ export function App() {
         activeTab={activeTab}
         onTabChange={(tab) => {
           setActiveTab(tab);
-          if (tab === 'new-receiving') {
-            setActiveTab('overview');
-            // Auto focus or start
-          }
         }}
         discrepancyCount={discrepancies.length}
         userName={settings?.user_display_name || 'Ravi Kumar'}
@@ -334,7 +337,7 @@ export function App() {
 
         {/* Scrollable Workspace Body */}
         <div className="flex-1 overflow-y-auto px-6 pb-8">
-          {(activeTab === 'overview' || activeTab === 'new-receiving') && (
+          {activeTab === 'overview' && (
             <HomePage
               voiceState={voiceState}
               transcript={transcript}

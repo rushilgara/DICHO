@@ -180,10 +180,12 @@ export function extractProduct(text) {
 export function extractExpectedQuantity(text) {
   const patterns = [
     // Telugu script: "600 waffle T-shirts రావాలి" or "600 రావాలి"
+    /(\d+)\s*(?:[^\d\.\,\n]{0,35})?\s*(?:రావాలి|రావాల్సింది|రావలసినవి)/i,
     /(\d+|[a-z\u0C00-\u0C7F\s-]+?)\s*(?:pieces|pcs|units|t-shirts|boxes|bags)?\s*(?:రావాలి|రావాల్సింది|రావలసినవి)/i,
-    // Hindi script: "600 टी-शर्ट आने थे" or "600 आने थे"
-    /(\d+|[a-z\u0900-\u097F\s-]+?)\s*(?:pieces|pcs|units|टी-शर्ट|बॉक्स)?\s*(?:आने\s+थे|आना\s+था|चाहिए\s+थे|आने\s+का\s+था)/i,
-    // Direct English digits: "expected 600" or "expected to receive 600"
+    // Hindi script: "500 चावल के बैग आने थे" or "600 टी-शर्ट आने थे" or "600 आने थे"
+    /(\d+)\s*(?:[^\d\.\,\n]{0,35})?\s*(?:आने\s+थे|आना\s+था|चाहिए\s+थे|आने\s+का\s+था)/i,
+    /(\d+|[a-z\u0900-\u097F\s-]+?)\s*(?:pieces|pcs|units|टी-शर्ट|बॉक्स|बैग)?\s*(?:आने\s+थे|आना\s+था|चाहिए\s+थे|आने\s+का\s+था)/i,
+    // Direct English digits: "expected 600", "expected 250 cartons", "expected to receive 600"
     /(?:expected|ordered|invoice(?:\s+qty)?|bill(?:\s+quantity)?)[\s:]*(?:to\s+receive\s+)?(\d+)\b/i,
     // English patterns
     /(?:expected|ordered|invoice(?:\s+qty)?|bill(?:\s+quantity)?|ravalsindi|chahiye\s+tha|total\s+expected)[\s:]*([a-z0-9\s-]+?)(?:\s*(?:pieces|pcs|units|boxes|bags|cartons|items|nos|numbers|\.|\,|$))/i,
@@ -210,11 +212,13 @@ export function extractReceivedQuantity(text) {
     // Telugu script: "500 మాత్రమే వచ్చాయి" or "500 వచ్చాయి"
     /(\d+|[a-z\u0C00-\u0C7F\s-]+?)\s*(?:మాత్రమే\s+వచ్చాయి|వచ్చాయి|వచ్చింది|అందినవి|లభించాయి)/i,
     /(?:వచ్చాయి|వచ్చింది)[\s:]*(\d+)/i,
-    // Hindi script: "500 ही आए" or "500 मिले" or "500 प्राप्त हुए"
+    // Hindi script: "सिर्फ 480 मिले", "500 ही आए", "500 मिले"
+    /(?:सिर्फ|केवल)\s*(\d+)\s*(?:ही\s+)?(?:मिले|आए|प्राप्त\s+हुए)?/i,
     /(\d+|[a-z\u0900-\u097F\s-]+?)\s*(?:ही\s+आए|ही\s+मिले|मिले|आए|प्राप्त\s+हुए)/i,
     /(?:मिले|आए)[\s:]*(\d+)/i,
-    // Direct English digits: "only received 500", "received 500", "counted 500", "only counted 500"
-    /(?:only\s+)?(?:received|counted|unloaded|got)[\s:]*(?:only\s*)?(\d+)\b/i,
+    // Direct English digits before or after: "500 cartons received", "received 500", "counted 500", "received 245"
+    /(\d+)\s*(?:pieces|pcs|units|boxes|bags|cartons|items|nos)?\s*(?:physically\s+counted|counted|received|arrived|unloaded|got|intact)\b/i,
+    /(?:only\s+)?(?:received|counted|unloaded|got)\s*(?:only\s*)?(\d+)\b/i,
     // English patterns
     /(?:physically\s+counted|counted\s+only|physical\s+count|counted|physically\s+received|actual\s+received)[\s:]*(?:only\s*)?([a-z0-9\s-]+?)(?:\s*(?:pieces|pcs|units|boxes|bags|cartons|items|nos|numbers|\.|\,|$))/i,
     /(?:only\s+)?(\d+)\s*(?:pieces|pcs|units|boxes|bags|cartons)\s*(?:physically\s+counted|counted|received\s+in\s+good\s+condition|intact)/i,
@@ -247,8 +251,9 @@ export function extractMissingQuantity(text) {
   const patterns = [
     // Telugu script: "100 మిస్సింగ్" or "100 తక్కువ"
     /(\d+|[a-z\u0C00-\u0C7F\s-]+?)\s*(?:pieces|pcs|పీసులు)?\s*(?:మిస్సింగ్|తక్కువ|షార్ట్|రాలేదు)/i,
-    // Hindi script: "100 पीस कम हैं" or "100 मिसिंग"
-    /(\d+|[a-z\u0900-\u097F\s-]+?)\s*(?:pieces|pcs|पीस)?\s*(?:कम\s+हैं|कम\s+है|मिसिंग|गायब|शॉर्ट)/i,
+    // Hindi script: "20 बैग कम हैं", "100 पीस कम हैं" or "100 मिसिंग"
+    /(\d+)\s*(?:बैग|पीस|कार्टन|बॉक्स)?\s*(?:कम\s+हैं|कम\s+है|मिसिंग|गायब|शॉर्ट)/i,
+    /(\d+|[a-z\u0900-\u097F\s-]+?)\s*(?:pieces|pcs|पीस|बैग)?\s*(?:कम\s+हैं|कम\s+है|मिसिंग|गायब|शॉर्ट)/i,
     // English
     /(\d+|[a-z\s-]+)\s*(?:pieces|pcs|units|boxes|bags|cartons|items)?\s*(?:are\s+)?(?:missing|short|shortage|gayab|kam|taggindi|poyindi)/i,
     /(?:missing|short|shortage|short\s+by)[\s:]*(\d+|[a-z\s-]+)/i
@@ -268,6 +273,8 @@ export function extractMissingQuantity(text) {
 // Extract Damaged Quantity (English, Telugu, Hindi)
 export function extractDamagedQuantity(text) {
   const patterns = [
+    // Direct English digits: "5 cartons were damaged", "5 were damaged", "5 damaged"
+    /(\d+)\s*(?:cartons|boxes|pieces|pcs|bags|units)?\s*(?:were\s+)?(?:damaged|broken|punctured|torn|crushed|defective)\b/i,
     // Telugu script: "5 డ్యామేజ్" or "5 పాడయ్యాయి"
     /(\d+|[a-z\u0C00-\u0C7F\s-]+?)\s*(?:pieces|pcs|బ్యాగులు|బాక్సులు)?\s*(?:డ్యామేజ్|పాడయ్యాయి|విరిగిపోయాయి|చిరిగిపోయాయి)/i,
     // Hindi script: "5 पीस डैमेज हैं" or "5 टूटे हुए"
@@ -332,8 +339,9 @@ export function extractShipmentRecord(transcript, audioLanguage = 'en-IN') {
     received_quantity = Math.max(0, expected_quantity - missing_quantity - damaged_quantity);
   }
 
-  // If received and damaged are known, and expected is missing:
-  if (expected_quantity === null && received_quantity !== null && missing_quantity === null) {
+  // If "all X received" or "everything received intact", then expected = received
+  const isExplicitComplete = /\b(all|entire|full|complete|everything|అన్నీ|సరిపోయాయి|सब|सभी)\b/i.test(normalized);
+  if (expected_quantity === null && received_quantity !== null && missing_quantity === null && isExplicitComplete) {
     expected_quantity = received_quantity + damaged_quantity;
   }
 
@@ -410,7 +418,7 @@ export function extractShipmentRecord(transcript, audioLanguage = 'en-IN') {
   return {
     success: true,
     data: {
-      consignment_id: consignment_id || 'CN-' + Math.floor(10000 + Math.random() * 90000),
+      consignment_id: consignment_id || '',
       product_name,
       supplier_name,
       expected_quantity,

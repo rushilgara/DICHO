@@ -71,7 +71,8 @@ export const VoiceHeroCard: React.FC<VoiceHeroCardProps> = ({
   const languages = [
     { code: 'te-IN', label: 'Telugu', native: 'తెలుగు' },
     { code: 'hi-IN', label: 'Hindi', native: 'हिन्दी' },
-    { code: 'en-IN', label: 'English', native: 'English (India)' }
+    { code: 'en-IN', label: 'English', native: 'English (India)' },
+    { code: 'auto', label: 'Auto Detect', native: 'Auto Detect' }
   ];
 
   const currentLangObj = languages.find((l) => l.code === language) || languages[0];
@@ -83,27 +84,27 @@ export const VoiceHeroCard: React.FC<VoiceHeroCardProps> = ({
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Preset realistic multilingual warehouse intake scenarios
+  // Preset realistic multilingual warehouse intake scenarios matching prompt requirements
   const demoPhrases = [
     {
       title: 'Telugu: Waffle T-Shirts (Short)',
       lang: 'te-IN',
-      text: 'ఈరోజు 600 waffle T-shirts రావాలి. కానీ 500 మాత్రమే వచ్చాయి. 100 మిస్సింగ్.'
+      text: 'ఈరోజు వచ్చిన consignment లో మొత్తం 600 waffle T-shirts రావాలి. కానీ physically count చేస్తే 500 మాత్రమే వచ్చాయి. 100 pieces missing. ఈ shipment ని discrepancy గా record చేయి.'
     },
     {
-      title: 'Hindi: टी-शर्ट (Short)',
+      title: 'Hindi: Basmati Rice (Short)',
       lang: 'hi-IN',
-      text: 'आज 600 टी-शर्ट आने थे, लेकिन 500 ही आए। 100 पीस कम हैं।'
+      text: 'आज 500 चावल के बैग आने थे, लेकिन सिर्फ 480 मिले। 20 बैग कम हैं। इसकी रिपोर्ट बनाओ।'
     },
     {
-      title: 'English: Master Short Shipment',
+      title: 'English: Basmati Rice (Damaged)',
       lang: 'en-IN',
-      text: 'Today we received a shipment of 600 waffle T-shirts from Vardhman Textiles. We physically counted only 500 pieces. 100 pieces are missing. Consignment ID is CN-78462. Record this as a discrepancy.'
+      text: 'We expected 250 cartons of Basmati rice, received 245, and 5 cartons were damaged.'
     },
     {
-      title: 'Damaged Goods: Basmati Rice',
+      title: 'Clarification: Incomplete Shipment',
       lang: 'en-IN',
-      text: 'KRBL Agri consignment CN-78390 delivered 250 bags of Basmati Rice. Counted 245 in good condition, 5 bags damaged and torn.'
+      text: '500 cartons received.'
     }
   ];
 
