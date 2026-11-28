@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import app from '../src/server.js';
+import db from '../src/db.js';
+
+let server;
+let baseUrl;
+
+test.before(async () => {
+  await new Promise((resolve) => {
+    server = app.listen(0, () => {
+      const port = server.address().port;
+      baseUrl = `http://127.0.0.1:${port}/api`;
+      resolve();
+    });
+  });
+});
+
+test.after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+});
+
+test('GET /api/health returns ok and voice engine info', async () => {
+  const res = await fetch(`${baseUrl}/health`);
+  assert.strictEqual(res.status, 200);
+  const data = await res.json();
+  assert.strictEqual(data.status, 'ok');
+  assert.ok(data.voice_engine);
+});
+
+test('GET /api/voice/status returns voice provider capabilities', async () => {
+  const res = await fetch(`${baseUrl}/voice/status`);
+  assert.strictEqual(res.status, 200);
+  const data = await res.json();
+  assert.ok(data.provider);
+  assert.ok(data.stt_model);
+  assert.ok(data.tts_model);
+  assert.ok(Array.isArray(data.supported_languages));
+});
+
+test('POST /api/extract extracts shipment details and returns localized response', async () => {
+  const res = await fetch(`${baseUrl}/extract`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      transcript: 'Today we received a shipment of 600 waffle T-shirts. We physically counted only 500 pieces. 100 pieces are missing.',
+      audio_language: 'en-IN'
+    })
+  });
+  assert.strictEqual(res.status, 200);
+  const data = await res.json();
+  assert.strictEqual(data.success, true);
+  assert.strictEqual(data.data.expected_quantity, 600);
+  assert.strictEqual(data.data.received_quantity, 500);
+  assert.strictEqual(data.data.missing_quantity, 100);
+  assert.ok(data.assistant_response);
+  assert.ok(data.assistant_response.includes('600'));
+});
+
+test('POST /api/voice/transcribe validates audio file upload', async () => {
+  const res = await fetch(`${baseUrl}/voice/transcribe`, {
+    method: 'POST'
+  });
+  assert.strictEqual(res.status, 400);
+  const data = await res.json();
+  assert.ok(data.error);
+});
+
+test('POST /api/voice/speak validates text input', async () => {
+  const res = await fetch(`${baseUrl}/voice/speak`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: '' })
+  });
+  assert.strictEqual(res.status, 400);
+});
+
+test('POST /api/records creates a persistent record with discrepancy review', async () => {
+  const payload = {
+    consignment_id: 'CN-TEST-99',
+    product_name: 'Industrial Safety Helmets',
+    supplier_name: 'Karam Solutions',
+    expected_quantity: 100,
+    received_quantity: 80,
+    damaged_quantity: 5,
+    notes: '20 units short or damaged',
+    audio_language: 'en-IN'
+  };
+
+  const res = await fetch(`${baseUrl}/records`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  assert.strictEqual(res.status, 201);
+  const record = await res.json();
+  assert.ok(record.id);
+  assert.strictEqual(record.missing_quantity, 15);
+  assert.strictEqual(record.status, 'Discrepancy');
+  assert.ok(record.confirmation_message);
+
+  // Verify single retrieve
+  const getRes = await fetch(`${baseUrl}/records/${record.id}`);
+  assert.strictEqual(getRes.status, 200);
+  const single = await getRes.json();
+  assert.strictEqual(single.record.product_name, 'Industrial Safety Helmets');
+
+  // Review discrepancy
+  const revRes = await fetch(`${baseUrl}/discrepancies/${record.id}/review`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      review_status: 'Resolved',
+      review_notes: 'Supplier agreed to credit note #CR-1209',
+      reviewer_name: 'Lead Inspector'
+    })
+  });
+  assert.strictEqual(revRes.status, 200);
+
+  // Test CSV export
+  const csvRes = await fetch(`${baseUrl}/reports/export/csv`);
+  assert.strictEqual(csvRes.status, 200);
+  const csvCt = csvRes.headers.get('content-type') || '';
+  assert.ok(csvCt.includes('text/csv'));
+
+  // Test Excel export
+  const xlsxRes = await fetch(`${baseUrl}/reports/export/excel`);
+  assert.strictEqual(xlsxRes.status, 200);
+  const xlsxCt = xlsxRes.headers.get('content-type') || '';
+  assert.ok(xlsxCt.includes('spreadsheetml') || xlsxCt.includes('octet-stream'));
+
+  // Delete test record
+  const delRes = await fetch(`${baseUrl}/records/${record.id}`, { method: 'DELETE' });
+  assert.strictEqual(delRes.status, 200);
+});
