@@ -69,10 +69,10 @@ export const VoiceHeroCard: React.FC<VoiceHeroCardProps> = ({
   const isBusy = voiceState === 'uploading' || voiceState === 'transcribing' || voiceState === 'extracting' || isProcessing;
 
   const languages = [
+    { code: 'auto', label: 'Auto Detect', native: 'Auto Detect' },
     { code: 'te-IN', label: 'Telugu', native: 'తెలుగు' },
     { code: 'hi-IN', label: 'Hindi', native: 'हिन्दी' },
-    { code: 'en-IN', label: 'English', native: 'English (India)' },
-    { code: 'auto', label: 'Auto Detect', native: 'Auto Detect' }
+    { code: 'en-IN', label: 'English', native: 'English (India)' }
   ];
 
   const currentLangObj = languages.find((l) => l.code === language) || languages[0];
@@ -89,17 +89,17 @@ export const VoiceHeroCard: React.FC<VoiceHeroCardProps> = ({
     {
       title: 'Telugu: Waffle T-Shirts (Short)',
       lang: 'te-IN',
-      text: 'ఈరోజు వచ్చిన consignment లో మొత్తం 600 waffle T-shirts రావాలి. కానీ physically count చేస్తే 500 మాత్రమే వచ్చాయి. 100 pieces missing. ఈ shipment ని discrepancy గా record చేయి.'
+      text: 'ఈ కన్సైన్మెంట్లో 600 వాఫిల్ టీ షర్ట్స్ రావాలి. కానీ 500 మాత్రమే వచ్చాయి. 100 మిస్సింగ్ ఉన్నాయి.'
     },
     {
-      title: 'Hindi: Basmati Rice (Short)',
+      title: 'Hindi: T-Shirts (Short)',
       lang: 'hi-IN',
-      text: 'आज 500 चावल के बैग आने थे, लेकिन सिर्फ 480 मिले। 20 बैग कम हैं। इसकी रिपोर्ट बनाओ।'
+      text: 'आज 600 टी-शर्ट आने थे, लेकिन 500 ही मिले। 100 पीस कम हैं।'
     },
     {
       title: 'English: Basmati Rice (Damaged)',
       lang: 'en-IN',
-      text: 'We expected 250 cartons of Basmati rice, received 245, and 5 cartons were damaged.'
+      text: 'Received 250 bags of Basmati rice. Five bags are damaged.'
     },
     {
       title: 'Clarification: Incomplete Shipment',
@@ -204,9 +204,9 @@ export const VoiceHeroCard: React.FC<VoiceHeroCardProps> = ({
                 <h3 className="text-base font-bold flex items-center justify-center space-x-2">
                   <span className="w-2 h-2 rounded-full bg-gray-900 animate-pulse" />
                   <span>
-                    {voiceState === 'transcribing'
-                      ? 'Transcribing with ElevenLabs Scribe v3...'
-                      : 'Structuring shipment data...'}
+                    {voiceState === 'transcribing' || voiceState === 'uploading'
+                      ? 'Processing speech...'
+                      : 'Extracting warehouse details...'}
                   </span>
                 </h3>
               </div>

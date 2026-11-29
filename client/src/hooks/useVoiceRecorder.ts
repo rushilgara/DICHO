@@ -136,9 +136,18 @@ export function useVoiceRecorder({
 
       recorder.onstart = () => {
         setState('listening');
-        // Timer for recording duration
+        // Timer for recording duration (enforce 30s synchronous REST limit safely)
         timerIntervalRef.current = setInterval(() => {
-          setRecordingDuration((prev) => prev + 1);
+          setRecordingDuration((prev) => {
+            if (prev >= 29) {
+              // Automatically stop at 29s to respect 30s synchronous limit
+              if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+                mediaRecorderRef.current.stop();
+              }
+              return 30;
+            }
+            return prev + 1;
+          });
         }, 1000);
       };
 
@@ -201,14 +210,19 @@ export function useVoiceRecorder({
 
           if (response.ok) {
             const data = await response.json();
-            if (data.transcript && onTranscriptReady) {
-              onTranscriptReady(data.transcript, data.detected_language);
+            if (data.transcript && data.transcript.trim()) {
+              if (onTranscriptReady) {
+                onTranscriptReady(data.transcript.trim(), data.detected_language);
+              }
+              setState('extracting');
+            } else {
+              setState('error');
+              setErrorMessage('No speech was detected in the recording. Please try speaking again.');
             }
-            setState('extracting');
           } else if (response.status === 503) {
-            // ElevenLabs STT not configured -> fall back gracefully
-            console.log('[VoiceRecorder] ElevenLabs STT unavailable, using fallback.');
-            setErrorMessage('ElevenLabs STT key not configured. Using browser speech or manual input.');
+            // Sarvam STT not configured -> fall back gracefully
+            console.log('[VoiceRecorder] Cloud voice STT unavailable, using browser fallback.');
+            setErrorMessage('Voice service unavailable (API key not configured). Please use manual transcript input or demo scenarios.');
             setState('idle');
           } else {
             const errData = await response.json().catch(() => ({}));
@@ -249,7 +263,7 @@ export function useVoiceRecorder({
     setState('idle');
   };
 
-  // Play natural speech response (ElevenLabs TTS with browser SpeechSynthesis fallback)
+  // Play natural speech response (Sarvam Bulbul v4 Flash TTS with browser SpeechSynthesis fallback)
   const playAssistantSpeech = async (text: string, lang = language) => {
     if (!text || !text.trim()) return;
 
@@ -265,7 +279,7 @@ export function useVoiceRecorder({
     setIsSpeaking(true);
 
     try {
-      // 1. Try ElevenLabs TTS via backend
+      // 1. Try Sarvam Bulbul v4 Flash TTS via backend
       const response = await fetch('/api/voice/speak', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -293,7 +307,7 @@ export function useVoiceRecorder({
         return;
       }
     } catch (err) {
-      console.warn('ElevenLabs TTS failed, using browser SpeechSynthesis fallback:', err);
+      console.warn('Cloud TTS unavailable, using browser SpeechSynthesis fallback:', err);
     }
 
     // 2. Free Fallback: Browser SpeechSynthesis

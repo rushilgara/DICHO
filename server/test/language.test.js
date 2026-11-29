@@ -40,22 +40,39 @@ test('detectDominantLanguage accurately detects Telugu, Hindi, and English', () 
 });
 
 test('Telugu prompt master scenario produces exact Telugu-led response', () => {
-  const text = 'ఈరోజు వచ్చిన consignment లో మొత్తం 600 waffle T-shirts రావాలి. కానీ physically count చేస్తే 500 మాత్రమే వచ్చాయి. 100 pieces missing. ఈ shipment ని discrepancy గా record చేయి.';
+  const text = 'ఈ కన్సైన్మెంట్లో 600 వాఫిల్ టీ షర్ట్స్ రావాలి. కానీ 500 మాత్రమే వచ్చాయి. 100 మిస్సింగ్ ఉన్నాయి.';
   const detected = detectDominantLanguage(text, 'auto');
   assert.strictEqual(detected, 'te-IN');
 
   const extracted = extractShipmentRecord(text, detected);
+  assert.strictEqual(extracted.data.product_name, 'Waffle T-Shirts');
   assert.strictEqual(extracted.data.expected_quantity, 600);
   assert.strictEqual(extracted.data.received_quantity, 500);
   assert.strictEqual(extracted.data.missing_quantity, 100);
   assert.strictEqual(extracted.data.discrepancy_type, 'short_shipment');
+  assert.strictEqual(extracted.data.status, 'Discrepancy');
 
   const response = generateAssistantResponse(extracted.data, detected, extracted.clarifications);
   assert.ok(response.includes('600'));
   assert.ok(response.includes('500'));
   assert.ok(response.includes('100'));
   assert.ok(response.includes('రావాల్సి') || response.includes('రావాలి'));
-  assert.ok(response.includes('Discrepancy') || response.includes('డిస్క్రెపెన్సీ'));
+  assert.ok(response.includes('డిస్క్రెపెన్సీ'));
+});
+
+test('Damaged goods scenario without expected quantity still flags Damaged Goods', () => {
+  const text = 'Received 250 bags of Basmati rice. Five bags are damaged.';
+  const extracted = extractShipmentRecord(text, 'en-IN');
+  assert.strictEqual(extracted.data.product_name, 'Basmati Rice');
+  assert.strictEqual(extracted.data.received_quantity, 250);
+  assert.strictEqual(extracted.data.damaged_quantity, 5);
+  assert.strictEqual(extracted.data.discrepancy_type, 'damaged_goods');
+  assert.strictEqual(extracted.data.status, 'Discrepancy');
+
+  const response = generateAssistantResponse(extracted.data, 'en-IN', extracted.clarifications);
+  assert.ok(response.includes('250'));
+  assert.ok(response.includes('5'));
+  assert.ok(response.includes('damaged'));
 });
 
 test('Hindi prompt scenario produces natural Hindi-led response', () => {

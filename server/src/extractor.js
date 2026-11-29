@@ -131,8 +131,8 @@ export function extractSupplier(text) {
 export function extractProduct(text) {
   // Check known warehouse commodities first
   const knownGoods = [
-    'Waffle T-Shirts', 'Waffle T-Shirt', 'వాఫిల్ టీషర్టులు', 'వాఫిల్ టీ-షర్టులు', 'वॉफल टी-शर्ट', 'वाफल टी-शर्ट',
-    'T-Shirts', 'T-Shirt', 'టీ-షర్ట్స్', 'టీషర్టులు', 'टी-शर्ट',
+    'Waffle T-Shirts', 'Waffle T-Shirt', 'వాఫిల్ టీ షర్ట్స్', 'వాఫిల్ టీ-షర్ట్స్', 'వాఫిల్ టీషర్టులు', 'వాఫిల్ టీ-షర్టులు', 'వాఫిల్ టీ షర్టులు', 'वॉफल टी-शर्ट', 'वाफल टी-शर्ट',
+    'T-Shirts', 'T-Shirt', 'టీ-షర్ట్స్', 'టీ షర్ట్స్', 'టీషర్టులు', 'टी-शर्ट',
     'Basmati Rice', 'బాస్మతి రైస్', 'बासमती चावल', 'चावल',
     'Safety Helmets', 'Industrial Safety Helmets', 'హెల్మెట్లు', 'हेलमेट',
     'Corrugated Boxes', 'బాక్సులు', 'कार्टन', 'डिब्बे',
@@ -143,8 +143,16 @@ export function extractProduct(text) {
   for (const good of knownGoods) {
     if (new RegExp(good, 'i').test(text)) {
       // Return normalized English label if it matches Hindi/Telugu variant
-      if (good === 'వాఫిల్ టీషర్టులు' || good === 'వాఫిల్ టీ-షర్టులు' || good === 'वॉफल टी-शर्ट' || good === 'वाफल टी-शर्ट') return 'Waffle T-Shirts';
-      if (good === 'టీ-షర్ట్స్' || good === 'టీషర్టులు' || good === 'टी-शर्ट') return 'T-Shirts';
+      if (
+        good === 'వాఫిల్ టీ షర్ట్స్' ||
+        good === 'వాఫిల్ టీ-షర్ట్స్' ||
+        good === 'వాఫిల్ టీషర్టులు' ||
+        good === 'వాఫిల్ టీ-షర్టులు' ||
+        good === 'వాఫిల్ టీ షర్టులు' ||
+        good === 'वॉफल टी-शर्ट' ||
+        good === 'वाफल टी-शर्ट'
+      ) return 'Waffle T-Shirts';
+      if (good === 'టీ-షర్ట్స్' || good === 'టీ షర్ట్స్' || good === 'టీషర్టులు' || good === 'टी-शर्ट') return 'T-Shirts';
       if (good === 'బాస్మతి రైస్' || good === 'बासमती चावल' || good === 'चावल') return 'Basmati Rice';
       if (good === 'హెల్మెట్లు' || good === 'हेलमेट') return 'Safety Helmets';
       return good;

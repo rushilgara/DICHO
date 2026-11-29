@@ -60,7 +60,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           Application & Voice Settings
         </h1>
         <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
-          Configure warehouse profile, ElevenLabs voice engine, and database controls
+          Configure warehouse profile, Sarvam AI voice engine, and database controls
         </p>
       </div>
 
@@ -71,14 +71,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       )}
 
-      {/* ElevenLabs Voice Engine Status Card */}
+      {/* Sarvam AI Voice Engine Status Card */}
       <div className="bg-white rounded-3xl border border-gray-200/80 shadow-card p-6 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-gray-100">
           <div className="flex items-center space-x-2.5">
             <Radio className="w-5 h-5 text-gray-900" />
             <div>
-              <h3 className="text-sm font-bold text-gray-900">ElevenLabs Voice Infrastructure</h3>
-              <p className="text-[11px] text-gray-400">Core STT & Multilingual TTS Engine</p>
+              <h3 className="text-sm font-bold text-gray-900">Sarvam AI Voice Infrastructure</h3>
+              <p className="text-[11px] text-gray-400">Saaras v4 STT & Bulbul v4 Flash Multilingual TTS</p>
             </div>
           </div>
           <span
@@ -93,7 +93,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 voiceEngineStatus?.configured ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
               }`}
             />
-            <span>{voiceEngineStatus?.configured ? 'ElevenLabs Connected' : 'Browser Fallback Active'}</span>
+            <span>{voiceEngineStatus?.configured ? 'Sarvam AI Connected' : 'Browser Fallback Active'}</span>
           </span>
         </div>
 
@@ -104,9 +104,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <span>Speech-to-Text Model</span>
             </div>
             <div className="font-bold text-gray-900 font-mono text-sm">
-              {voiceEngineStatus?.stt_model || 'scribe_v3'}
+              {voiceEngineStatus?.stt_model || 'saaras:v4'}
             </div>
-            <p className="text-[10px] text-gray-400 mt-0.5">Scribe v3 (Telugu, Hindi, English)</p>
+            <p className="text-[10px] text-gray-400 mt-0.5">Saaras v4 (Auto-Detect & Codemix)</p>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
@@ -115,9 +115,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <span>Text-to-Speech Model</span>
             </div>
             <div className="font-bold text-gray-900 font-mono text-sm">
-              {voiceEngineStatus?.tts_model || 'eleven_multilingual_v2'}
+              {voiceEngineStatus?.tts_model || 'bulbul:v4-flash'}
             </div>
-            <p className="text-[10px] text-gray-400 mt-0.5">Natural Indian Conversational Voice</p>
+            <p className="text-[10px] text-gray-400 mt-0.5">Native Indian Conversational Voice</p>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
@@ -138,7 +138,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div>
               <span className="font-bold block">Free Fallback Mode Active</span>
               <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
-                No ElevenLabs API key was detected in environment variables. DICHO is running fully operational using client Web Speech recognition and local deterministic parsing. To enable Scribe v3 and natural ElevenLabs voice synthesis, set <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">ELEVENLABS_API_KEY</code> in <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">.env</code>.
+                No Sarvam AI API key was detected in environment variables. DICHO is running fully operational using client Web Speech recognition and local deterministic parsing. To enable Saaras v4 and natural Bulbul v4 Flash voice synthesis, set <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">SARVAM_API_KEY</code> in <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">.env</code>.
               </p>
             </div>
           </div>
@@ -266,7 +266,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <span className="font-semibold text-gray-800">Zero Mandatory Billing & ₹0 Budget Protection</span>
         </div>
         <span className="text-[11px] text-gray-500">
-          Local SQLite • Scribe v3 / Browser Fallback • Client-side audio
+          Local SQLite • Saaras v4 / Browser Fallback • Client-side audio
         </span>
       </div>
     </div>

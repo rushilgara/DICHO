@@ -72,10 +72,10 @@ export function App() {
   const [recordToReview, setRecordToReview] = useState<ReceivingRecord | null>(null);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
 
-  // Active language: 'auto' | 'te-IN' | 'hi-IN' | 'en-IN'
-  const [language, setLanguage] = useState<'auto' | 'te-IN' | 'hi-IN' | 'en-IN'>('te-IN');
+  // Active language: 'auto' | 'te-IN' | 'hi-IN' | 'en-IN' (Auto-detect enabled by default)
+  const [language, setLanguage] = useState<'auto' | 'te-IN' | 'hi-IN' | 'en-IN'>('auto');
 
-  // Hardware microphone recorder with ElevenLabs Scribe v3 & natural TTS
+  // Hardware microphone recorder with Sarvam AI Saaras v4 & Bulbul v4 Flash TTS
   const {
     state: voiceState,
     audioLevel,

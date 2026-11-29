@@ -80,7 +80,18 @@ export function generateAssistantResponse(extractedData, language = 'en-IN', cla
   const mis = missing_quantity;
   const dam = damaged_quantity;
 
-  // Case 1: Clarification needed when expected or received quantity is not stated
+  // Case 1: Damaged goods discrepancy (even if expected quantity wasn't stated yet)
+  if (dam > 0 && mis === 0) {
+    if (isTelugu) {
+      return `${rec > 0 ? `${rec} ` : ''}${product_name} వచ్చాయి, కానీ అందులో ${dam} డ్యామేజ్ అయ్యాయి. ఈ డిస్క్రెపెన్సీ రిపోర్ట్ తయారు చేయనా?`;
+    }
+    if (isHindi) {
+      return `${rec > 0 ? `${rec} ` : ''}${product_name} प्राप्त हुए, लेकिन उनमें से ${dam} डैमेज हैं। क्या मैं डिस्क्रेपेंसी रिपोर्ट तैयार करूँ?`;
+    }
+    return `Received ${rec} ${product_name}, and ${dam} are damaged. I am preparing the damaged goods discrepancy report. Please verify and confirm.`;
+  }
+
+  // Case 2: Clarification needed when expected or received quantity is not stated
   if (exp === 0 || rec === 0) {
     if (isTelugu) {
       if (exp === 0 && rec > 0) {
@@ -112,26 +123,15 @@ export function generateAssistantResponse(extractedData, language = 'en-IN', cla
     return `I noted the shipment of ${product_name}. How many pieces were expected, and how many did you physically count?`;
   }
 
-  // Case 2: Short shipment discrepancy
+  // Case 3: Short shipment discrepancy
   if (mis > 0 && dam === 0) {
     if (isTelugu) {
-      return `${exp} ${product_name} రావాల్సి ఉండగా ${rec} మాత్రమే వచ్చాయి. ${mis} పీసులు తక్కువగా ఉన్నట్లు గుర్తించాను. Discrepancy report సిద్ధం చేస్తున్నాను. దయచేసి వివరాలు ఒకసారి నిర్ధారించండి.`;
+      return `${exp} ${product_name} రావాల్సి ఉండగా, ${rec} మాత్రమే వచ్చాయి. ${mis} పీసులు తక్కువగా ఉన్నట్లు గుర్తించాను. ఈ డిస్క్రెపెన్సీ రిపోర్ట్ తయారు చేయనా?`;
     }
     if (isHindi) {
-      return `${exp} ${product_name} आने थे, लेकिन सिर्फ ${rec} मिले। ${mis} पीस कम हैं। Discrepancy रिपोर्ट तैयार कर रहा हूँ। कृपया विवरण सत्यापित करें।`;
+      return `${exp} ${product_name} आने थे, लेकिन सिर्फ ${rec} मिले। ${mis} पीस कम हैं। क्या मैं डिस्क्रेपेंसी रिपोर्ट तैयार करूँ?`;
     }
     return `I understood that ${exp} ${product_name} were expected and ${rec} were received. That means ${mis} pieces are missing. I am preparing the discrepancy report. Please verify and confirm.`;
-  }
-
-  // Case 3: Damaged goods discrepancy
-  if (dam > 0 && mis === 0) {
-    if (isTelugu) {
-      return `${exp} ${product_name}లో ${rec} మంచి స్థితిలో వచ్చాయి, కానీ ${dam} డ్యామేజ్ అయ్యాయి. Discrepancy report సిద్ధం చేస్తున్నాను. దయచేసి వివరాలు ధృవీకరించండి.`;
-    }
-    if (isHindi) {
-      return `${exp} ${product_name} में से ${rec} सही स्थिति में मिले, लेकिन ${dam} डैमेज हैं। Discrepancy रिपोर्ट तैयार कर रहा हूँ। कृपया विवरण सत्यापित करें।`;
-    }
-    return `Received ${rec} ${product_name} in good condition, but ${dam} pieces are damaged. I am preparing the discrepancy report. Please verify and confirm.`;
   }
 
   // Case 4: Short and damaged combined

@@ -26,9 +26,9 @@ DICHO features a dual-layer voice engine designed for maximum fidelity and stric
            ┌────────────────────────┴────────────────────────┐
            ▼                                                 ▼
 ┌───────────────────────────┐                     ┌───────────────────────┐
-│     ELEVENLABS ENGINE     │ (API key provided)  │   BROWSER FALLBACK    │ (No key needed / ₹0)
-│   • STT: Scribe v3        │                     │   • STT: Web Speech   │
-│   • TTS: Multilingual v2  │                     │   • TTS: Synthesis    │
+│      SARVAM AI ENGINE     │ (API key provided)  │   BROWSER FALLBACK    │ (No key needed / ₹0)
+│   • STT: Saaras v4        │                     │   • STT: Web Speech   │
+│   • TTS: Bulbul v4 Flash  │                     │   • TTS: Synthesis    │
 │   • SHA-256 Audio Cache   │                     │   • ₹0 Budget Guard   │
 └──────────┬────────────────┘                     └──────────┬────────────┘
            │                                                 │
@@ -52,15 +52,15 @@ DICHO features a dual-layer voice engine designed for maximum fidelity and stric
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 1. High-Fidelity ElevenLabs Integration (Optional)
-- **Speech-to-Text**: ElevenLabs **Scribe v3** (`model_id: scribe_v3`) accurately transcribes regional Indian accents, warehouse jargon, and mixed-language speech (Telugu, Hindi, Indian English).
-- **Text-to-Speech**: ElevenLabs **Multilingual v2** (`model_id: eleven_multilingual_v2`) provides natural, human-sounding supervisor responses.
+### 1. High-Fidelity Sarvam AI Integration (Optional)
+- **Speech-to-Text**: Sarvam AI **Saaras v4** (`model: saaras:v4`, `mode: codemix`, `language_code: unknown`) automatically detects and transcribes regional Indian languages (Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia, English) while preserving code-mixed warehouse terms.
+- **Text-to-Speech**: Sarvam AI **Bulbul v4 Flash** (`model: bulbul:v4-flash`) provides natural, low-latency Indian conversational responses in the detected language.
 - **Quota & Cost Protection**:
-  - Responses are cached in-memory using `SHA-256(voice_id + text + model_id)` to prevent redundant API charges.
-  - ElevenLabs calls are strictly triggered by explicit user voice actions—never during background polling, page reloads, or automated loops.
+  - Responses are cached in-memory using `SHA-256(speaker + model + language + text)` to prevent redundant API charges.
+  - Sarvam AI calls are strictly triggered by explicit user voice actions—never during background polling, page reloads, or automated loops.
 
 ### 2. Browser Native Fallback (Strict ₹0 Budget Mode)
-If `ELEVENLABS_API_KEY` is omitted or unconfigured:
+If `SARVAM_API_KEY` is omitted or unconfigured:
 - The backend automatically signals `{ fallback: true }`.
 - The frontend seamlessly switches to the browser's native **Web Speech API** for transcription and **SpeechSynthesis API** for voice output.
 - **The application remains 100% functional with a ₹0 API budget and zero external dependencies.**
@@ -107,7 +107,7 @@ Prerequisites: Node.js 20+ installed.
    ```bash
    cp .env.example .env
    ```
-   *(Optional)* Add your `ELEVENLABS_API_KEY`. If left blank, DICHO automatically runs in ₹0 browser fallback mode.
+   *(Optional)* Add your `SARVAM_API_KEY`. If left blank, DICHO automatically runs in ₹0 browser fallback mode.
 
 3. **Build Client & Start Server**:
    ```bash

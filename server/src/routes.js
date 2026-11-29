@@ -6,9 +6,9 @@ import { validateRecordInput } from './validator.js';
 import { generateExcelReport, generateCsvReport } from './exportService.js';
 import {
   getVoiceEngineStatus,
-  transcribeWithScribe,
-  synthesizeSpeech
-} from './elevenLabsService.js';
+  transcribeWithSaaras,
+  synthesizeWithBulbul
+} from './sarvamService.js';
 import {
   generateAssistantResponse,
   getSaveConfirmationMessage,
@@ -31,7 +31,7 @@ router.get('/health', (req, res) => {
     service: 'DICHO Warehouse API',
     version: '1.0.0',
     voice_engine: voiceStatus.provider,
-    elevenlabs_configured: voiceStatus.configured,
+    sarvam_configured: voiceStatus.configured,
     timestamp: new Date().toISOString()
   });
 });
@@ -41,24 +41,24 @@ router.get('/voice/status', (req, res) => {
   res.json(getVoiceEngineStatus());
 });
 
-// 3. ElevenLabs Speech-to-Text (Scribe v3)
+// 3. Sarvam AI Speech-to-Text (Saaras v4)
 router.post('/voice/transcribe', upload.single('audio'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'Audio file is required' });
     }
 
-    const language = req.body.language || 'en-IN';
+    const language = req.body.language || 'auto';
     const status = getVoiceEngineStatus();
 
     if (!status.configured || !status.stt_enabled) {
       return res.status(503).json({
         fallback: true,
-        message: 'ElevenLabs STT is not configured. Browser Web Speech API or manual transcript fallback will be used.'
+        message: 'Sarvam AI STT is not configured. Browser Web Speech API or manual transcript fallback will be used.'
       });
     }
 
-    const transcription = await transcribeWithScribe(
+    const transcription = await transcribeWithSaaras(
       req.file.buffer,
       req.file.originalname || 'recording.webm',
       req.file.mimetype || 'audio/webm',
@@ -71,12 +71,12 @@ router.post('/voice/transcribe', upload.single('audio'), async (req, res) => {
     res.status(400).json({
       error: 'Failed to transcribe audio',
       message: err.message,
-      fallback: true
+      fallback: Boolean(err.fallback)
     });
   }
 });
 
-// 4. ElevenLabs Text-to-Speech (Natural Spoken Response)
+// 4. Sarvam AI Text-to-Speech (Bulbul v4 Flash)
 router.post('/voice/speak', async (req, res) => {
   try {
     const { text, language = 'en-IN' } = req.body;
@@ -88,22 +88,23 @@ router.post('/voice/speak', async (req, res) => {
     if (!status.configured || !status.tts_enabled) {
       return res.status(503).json({
         fallback: true,
-        message: 'ElevenLabs TTS is not configured. Browser SpeechSynthesis will be used as fallback.'
+        message: 'Sarvam AI TTS is not configured. Browser SpeechSynthesis will be used as fallback.'
       });
     }
 
-    const audioBuffer = await synthesizeSpeech(text, language);
+    const { buffer, contentType } = await synthesizeWithBulbul(text, language);
 
-    res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('Content-Length', audioBuffer.length);
-    res.end(audioBuffer);
+    res.setHeader('Content-Type', contentType || 'audio/mpeg');
+    res.setHeader('Content-Length', buffer.length);
+    res.end(buffer);
   } catch (err) {
     console.error('TTS route error:', err.message);
     const statusCode = err.fallback ? 503 : 500;
     res.status(statusCode).json({
       error: 'Speech synthesis fallback',
       message: err.message,
-      fallback: true
+      fallback: true,
+      unsupported_language: Boolean(err.unsupportedLanguage)
     });
   }
 });
