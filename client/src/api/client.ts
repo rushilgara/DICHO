@@ -22,14 +22,27 @@ export async function fetchStats(): Promise<DashboardStats> {
   return res.json();
 }
 
-export async function extractShipment(transcript: string, audioLanguage: string = 'en-IN'): Promise<ExtractionResult> {
+export async function extractShipment(
+  transcript: string,
+  audioLanguage: string = 'en-IN',
+  sessionId?: string
+): Promise<ExtractionResult & { action?: string; record?: ReceivingRecord; session_id?: string; session_status?: string }> {
   const res = await fetch(`${API_BASE}/extract`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ transcript, audio_language: audioLanguage })
+    body: JSON.stringify({ transcript, audio_language: audioLanguage, session_id: sessionId })
   });
   if (!res.ok) throw new Error('Failed to extract shipment details');
   return res.json();
+}
+
+export async function resetConversationSession(sessionId?: string): Promise<void> {
+  if (!sessionId) return;
+  await fetch(`${API_BASE}/conversation/reset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: sessionId })
+  }).catch(() => {});
 }
 
 export async function fetchRecords(params: {

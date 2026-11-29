@@ -1,27 +1,34 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 
+/**
+ * Explicit, well-defined voice states as specified:
+ * - idle: Microphone ready for initial intake
+ * - recording: Microphone active, streaming audio
+ * - transcribing: Submitting audio to Saaras v4 STT
+ * - extracting: Parsing shipment details and context retention
+ * - responding: Preparing assistant message and speech
+ * - speaking: Playing Sarvam Bulbul v4 Flash audio response
+ * - awaiting_user: Waiting for user to press microphone for follow-up answer
+ * - error: Recoverable error state, resets to actionable state
+ */
 export type VoiceState =
   | 'idle'
-  | 'requesting_permission'
-  | 'listening'
   | 'recording'
-  | 'uploading'
   | 'transcribing'
   | 'extracting'
-  | 'clarification_required'
-  | 'ready_for_review'
-  | 'saving'
-  | 'saved'
+  | 'responding'
+  | 'speaking'
+  | 'awaiting_user'
   | 'error';
 
 export interface VoiceRecorderOptions {
-  language: string; // 'te-IN' | 'hi-IN' | 'en-IN'
-  onTranscriptReady?: (transcript: string, detectedLang?: string) => void;
+  language: string; // 'auto' | 'te-IN' | 'hi-IN' | 'en-IN'
+  onTranscriptReady?: (transcript: string, detectedLang?: string) => Promise<void> | void;
   onError?: (errorMsg: string) => void;
 }
 
 export function useVoiceRecorder({
-  language = 'en-IN',
+  language = 'auto',
   onTranscriptReady,
   onError
 }: VoiceRecorderOptions) {
@@ -39,6 +46,23 @@ export function useVoiceRecorder({
   const animationFrameRef = useRef<number | null>(null);
   const timerIntervalRef = useRef<any>(null);
   const currentAudioElementRef = useRef<HTMLAudioElement | null>(null);
+
+  // Stop any active audio playback immediately (safe interruption)
+  const stopPlayback = useCallback(() => {
+    if (currentAudioElementRef.current) {
+      try {
+        currentAudioElementRef.current.pause();
+        currentAudioElementRef.current.currentTime = 0;
+      } catch {}
+      currentAudioElementRef.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+    setIsSpeaking(false);
+  }, []);
 
   // Audio Analyser for live reactive waveform visualization
   const startAnalyser = (stream: MediaStream) => {
@@ -92,15 +116,37 @@ export function useVoiceRecorder({
     setAudioLevel(0);
   };
 
+  // Safe hardware and track release
+  const cleanupHardwareTracks = () => {
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {}
+      });
+      mediaStreamRef.current = null;
+    }
+    stopAnalyser();
+  };
+
   // Start Real Audio Recording
   const startRecording = async () => {
+    // 1. If audio is speaking, safely interrupt playback immediately
+    stopPlayback();
+
+    // 2. Clean up any lingering hardware or recording state
+    cleanupHardwareTracks();
+    if (timerIntervalRef.current) {
+      clearInterval(timerIntervalRef.current);
+      timerIntervalRef.current = null;
+    }
+
     setErrorMessage(null);
-    setState('requesting_permission');
     audioChunksRef.current = [];
     setRecordingDuration(0);
 
     try {
-      // 1. Request real microphone access
+      // 3. Request microphone access
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -110,17 +156,17 @@ export function useVoiceRecorder({
       });
       mediaStreamRef.current = stream;
 
-      // 2. Start Analyser
+      // 4. Start Analyser for waveform
       startAnalyser(stream);
 
-      // 3. Determine supported MIME type
+      // 5. Select supported MIME type
       let mimeType = 'audio/webm;codecs=opus';
       if (!MediaRecorder.isTypeSupported(mimeType)) {
         mimeType = 'audio/webm';
         if (!MediaRecorder.isTypeSupported(mimeType)) {
           mimeType = 'audio/ogg;codecs=opus';
           if (!MediaRecorder.isTypeSupported(mimeType)) {
-            mimeType = ''; // Let browser choose default
+            mimeType = '';
           }
         }
       }
@@ -135,12 +181,11 @@ export function useVoiceRecorder({
       };
 
       recorder.onstart = () => {
-        setState('listening');
-        // Timer for recording duration (enforce 30s synchronous REST limit safely)
+        setState('recording');
+        // Timer for duration, automatically stopping at 29s to respect 30s synchronous REST limit
         timerIntervalRef.current = setInterval(() => {
           setRecordingDuration((prev) => {
             if (prev >= 29) {
-              // Automatically stop at 29s to respect 30s synchronous limit
               if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
                 mediaRecorderRef.current.stop();
               }
@@ -151,20 +196,20 @@ export function useVoiceRecorder({
         }, 1000);
       };
 
-      recorder.start(250); // Collect in 250ms chunks
+      recorder.start(250);
     } catch (err: any) {
       console.error('Microphone recording error:', err);
-      stopAnalyser();
+      cleanupHardwareTracks();
       setState('error');
       const msg = err.name === 'NotAllowedError'
-        ? 'Microphone permission was denied. Please allow microphone permissions or use manual transcript entry.'
+        ? 'Microphone permission was denied. Please allow microphone access in your browser.'
         : `Could not access microphone: ${err.message || 'Unknown error'}`;
       setErrorMessage(msg);
       if (onError) onError(msg);
     }
   };
 
-  // Stop Recording and Upload to Backend Scribe v3
+  // Stop Recording and Process with Saaras v4
   const stopRecording = useCallback(async () => {
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
@@ -172,25 +217,25 @@ export function useVoiceRecorder({
     }
 
     const recorder = mediaRecorderRef.current;
-    if (!recorder || recorder.state === 'inactive') return;
+    if (!recorder || recorder.state === 'inactive') {
+      cleanupHardwareTracks();
+      setState((prev) => (prev === 'recording' ? 'awaiting_user' : prev));
+      return;
+    }
 
-    setState('uploading');
+    setState('transcribing');
 
     return new Promise<void>((resolve) => {
       recorder.onstop = async () => {
         // Release hardware mic tracks immediately
-        if (mediaStreamRef.current) {
-          mediaStreamRef.current.getTracks().forEach((track) => track.stop());
-          mediaStreamRef.current = null;
-        }
-        stopAnalyser();
+        cleanupHardwareTracks();
 
         const audioBlob = new Blob(audioChunksRef.current, {
           type: recorder.mimeType || 'audio/webm'
         });
 
         if (audioBlob.size === 0) {
-          setState('idle');
+          setState('awaiting_user');
           resolve();
           return;
         }
@@ -211,25 +256,24 @@ export function useVoiceRecorder({
           if (response.ok) {
             const data = await response.json();
             if (data.transcript && data.transcript.trim()) {
-              if (onTranscriptReady) {
-                onTranscriptReady(data.transcript.trim(), data.detected_language);
-              }
               setState('extracting');
+              if (onTranscriptReady) {
+                await onTranscriptReady(data.transcript.trim(), data.detected_language);
+              }
             } else {
-              setState('error');
-              setErrorMessage('No speech was detected in the recording. Please try speaking again.');
+              setState('awaiting_user');
+              setErrorMessage('No speech detected. Please tap the microphone and speak again.');
             }
           } else if (response.status === 503) {
-            // Sarvam STT not configured -> fall back gracefully
-            console.log('[VoiceRecorder] Cloud voice STT unavailable, using browser fallback.');
-            setErrorMessage('Voice service unavailable (API key not configured). Please use manual transcript input or demo scenarios.');
-            setState('idle');
+            console.log('[VoiceRecorder] Cloud voice STT unavailable.');
+            setErrorMessage('Voice engine is offline or API key is not configured. Use manual input or demo chips.');
+            setState('awaiting_user');
           } else {
             const errData = await response.json().catch(() => ({}));
             throw new Error(errData.message || 'Audio transcription failed');
           }
         } catch (err: any) {
-          console.error('Upload / Transcription error:', err);
+          console.error('Transcription error:', err);
           setState('error');
           setErrorMessage(err.message || 'Failed to process voice recording');
           if (onError) onError(err.message);
@@ -238,7 +282,13 @@ export function useVoiceRecorder({
         }
       };
 
-      recorder.stop();
+      try {
+        recorder.stop();
+      } catch (e) {
+        cleanupHardwareTracks();
+        setState('awaiting_user');
+        resolve();
+      }
     });
   }, [language, onTranscriptReady, onError]);
 
@@ -253,30 +303,24 @@ export function useVoiceRecorder({
         mediaRecorderRef.current.stop();
       } catch {}
     }
-    if (mediaStreamRef.current) {
-      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
-      mediaStreamRef.current = null;
-    }
-    stopAnalyser();
+    cleanupHardwareTracks();
     audioChunksRef.current = [];
     setRecordingDuration(0);
     setState('idle');
   };
 
   // Play natural speech response (Sarvam Bulbul v4 Flash TTS with browser SpeechSynthesis fallback)
-  const playAssistantSpeech = async (text: string, lang = language) => {
-    if (!text || !text.trim()) return;
+  const playAssistantSpeech = async (text: string, lang = language): Promise<void> => {
+    if (!text || !text.trim()) {
+      setState('awaiting_user');
+      return;
+    }
 
     // Stop any existing playing audio
-    if (currentAudioElementRef.current) {
-      currentAudioElementRef.current.pause();
-      currentAudioElementRef.current = null;
-    }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopPlayback();
 
     setIsSpeaking(true);
+    setState('speaking');
 
     try {
       // 1. Try Sarvam Bulbul v4 Flash TTS via backend
@@ -292,52 +336,63 @@ export function useVoiceRecorder({
         const audio = new Audio(audioUrl);
         currentAudioElementRef.current = audio;
 
-        audio.onended = () => {
-          setIsSpeaking(false);
-          URL.revokeObjectURL(audioUrl);
-          currentAudioElementRef.current = null;
-        };
-        audio.onerror = () => {
-          setIsSpeaking(false);
-          URL.revokeObjectURL(audioUrl);
-          currentAudioElementRef.current = null;
-        };
+        await new Promise<void>((resolve) => {
+          audio.onended = () => {
+            setIsSpeaking(false);
+            setState('awaiting_user');
+            URL.revokeObjectURL(audioUrl);
+            currentAudioElementRef.current = null;
+            resolve();
+          };
+          audio.onerror = () => {
+            setIsSpeaking(false);
+            setState('awaiting_user');
+            URL.revokeObjectURL(audioUrl);
+            currentAudioElementRef.current = null;
+            resolve();
+          };
 
-        await audio.play();
+          audio.play().catch((playErr) => {
+            console.warn('Audio play autoplay restriction:', playErr);
+            setIsSpeaking(false);
+            setState('awaiting_user');
+            resolve();
+          });
+        });
         return;
       }
     } catch (err) {
-      console.warn('Cloud TTS unavailable, using browser SpeechSynthesis fallback:', err);
+      console.warn('Cloud TTS error, trying browser SpeechSynthesis fallback:', err);
     }
 
     // 2. Free Fallback: Browser SpeechSynthesis
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = lang;
-      utterance.rate = 1.0;
+      await new Promise<void>((resolve) => {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = lang === 'auto' ? 'en-IN' : lang;
+        utterance.rate = 1.0;
 
-      const voices = window.speechSynthesis.getVoices();
-      const matchingVoice = voices.find((v) => v.lang.startsWith(lang.split('-')[0])) || voices[0];
-      if (matchingVoice) utterance.voice = matchingVoice;
+        const voices = window.speechSynthesis.getVoices();
+        const matchingVoice = voices.find((v) => v.lang.startsWith(utterance.lang.split('-')[0])) || voices[0];
+        if (matchingVoice) utterance.voice = matchingVoice;
 
-      utterance.onend = () => setIsSpeaking(false);
-      utterance.onerror = () => setIsSpeaking(false);
+        utterance.onend = () => {
+          setIsSpeaking(false);
+          setState('awaiting_user');
+          resolve();
+        };
+        utterance.onerror = () => {
+          setIsSpeaking(false);
+          setState('awaiting_user');
+          resolve();
+        };
 
-      window.speechSynthesis.speak(utterance);
+        window.speechSynthesis.speak(utterance);
+      });
     } else {
       setIsSpeaking(false);
+      setState('awaiting_user');
     }
-  };
-
-  const stopPlayback = () => {
-    if (currentAudioElementRef.current) {
-      currentAudioElementRef.current.pause();
-      currentAudioElementRef.current = null;
-    }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-    setIsSpeaking(false);
   };
 
   // Cleanup on unmount

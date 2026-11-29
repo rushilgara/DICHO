@@ -12,7 +12,11 @@ import {
 import {
   generateAssistantResponse,
   getSaveConfirmationMessage,
-  detectDominantLanguage
+  detectDominantLanguage,
+  processConversationTurn,
+  getOrCreateSession,
+  resetSession,
+  getSession
 } from './conversationService.js';
 
 const router = express.Router();
@@ -138,29 +142,51 @@ router.get('/stats', (req, res) => {
   }
 });
 
-// 6. Local Deterministic Extraction Endpoint
+// 6. Multi-Turn Conversation & Local Deterministic Extraction Endpoint
 router.post('/extract', (req, res) => {
   try {
     const transcript = req.body.transcript || req.body.text;
     const requestedLanguage = req.body.audio_language || req.body.language || 'en-IN';
+    const sessionId = req.body.session_id || req.body.sessionId || null;
+
     if (!transcript) {
       return res.status(400).json({ error: 'Transcript is required' });
     }
 
-    // Detect dominant language from the actual spoken transcript
-    const dominantLanguage = detectDominantLanguage(transcript, requestedLanguage);
-
-    const extraction = extractShipmentRecord(transcript, dominantLanguage);
-    const assistant_response = generateAssistantResponse(extraction.data, dominantLanguage, extraction.clarifications);
-
-    res.json({
-      ...extraction,
-      detected_language: dominantLanguage,
-      assistant_response
-    });
+    const result = processConversationTurn(sessionId, transcript, requestedLanguage);
+    res.json(result);
   } catch (err) {
     console.error('Extraction error:', err);
-    res.status(500).json({ error: 'Error extracting shipment data' });
+    res.status(500).json({ error: 'Error extracting shipment data', message: err.message });
+  }
+});
+
+// 7. Conversation Session Management
+router.post('/conversation/session', (req, res) => {
+  try {
+    const { session_id, language = 'en-IN' } = req.body;
+    const session = getOrCreateSession(session_id, language);
+    res.json(session);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to create/get conversation session' });
+  }
+});
+
+router.get('/conversation/session/:id', (req, res) => {
+  const session = getSession(req.params.id);
+  if (!session) {
+    return res.status(404).json({ error: 'Session not found' });
+  }
+  res.json(session);
+});
+
+router.post('/conversation/reset', (req, res) => {
+  try {
+    const { session_id } = req.body;
+    if (session_id) resetSession(session_id);
+    res.json({ success: true, message: 'Session reset successfully' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to reset session' });
   }
 });
 
@@ -311,6 +337,15 @@ router.post('/records', (req, res) => {
         'success',
         newId
       );
+    }
+
+    if (req.body.session_id) {
+      const session = getSession(req.body.session_id);
+      if (session) {
+        session.session_status = 'saved';
+        session.saved_record_id = newId;
+        session.saved_record = createdRecord;
+      }
     }
 
     const confirmation_message = getSaveConfirmationMessage(createdRecord.record_number, createdRecord.audio_language);

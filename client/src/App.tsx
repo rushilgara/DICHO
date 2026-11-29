@@ -25,7 +25,8 @@ import {
   reviewDiscrepancy,
   seedSampleData,
   resetDatabase,
-  fetchRecordById
+  fetchRecordById,
+  resetConversationSession
 } from './api/client';
 
 import {
@@ -50,6 +51,9 @@ export function App() {
   const [settings, setSettings] = useState<ApplicationSettings | null>(null);
   const [discrepancies, setDiscrepancies] = useState<Array<ReceivingRecord & { review_status?: string }>>([]);
   const [voiceEngineStatus, setVoiceEngineStatus] = useState<VoiceEngineStatus | null>(null);
+
+  // Multi-Turn Persistent Receiving Session ID
+  const [sessionId, setSessionId] = useState<string>(() => `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
   // Active Intake Session State (Starts clean and unpopulated)
   const [currentRecord, setCurrentRecord] = useState<Partial<ReceivingRecord> | null>(null);
@@ -88,40 +92,54 @@ export function App() {
     playAssistantSpeech
   } = useVoiceRecorder({
     language,
-    onTranscriptReady: (spokenTranscript, detectedLang) => {
+    onTranscriptReady: async (spokenTranscript, detectedLang) => {
       setTranscript(spokenTranscript);
       const effectiveLang = detectedLang || language;
       if (detectedLang && language === 'auto') {
         setLanguage(detectedLang as any);
       }
-      handleProcessTranscript(spokenTranscript, effectiveLang);
+      await handleProcessTranscript(spokenTranscript, effectiveLang);
     },
     onError: (err) => {
       console.warn('Voice recording notification:', err);
     }
   });
 
-  // Process transcript through deterministic extraction & conversational engine
+  // Process transcript through deterministic multi-turn extraction & context retention engine
   const handleProcessTranscript = useCallback(
     async (textToProcess: string, overrideLang?: string) => {
       const clean = textToProcess.trim();
       if (!clean) return;
 
       setIsProcessing(true);
-      setSavedRecordId(null);
 
       const targetLang = overrideLang || language;
 
       try {
-        const res = await extractShipment(clean, targetLang);
+        const res = await extractShipment(clean, targetLang, sessionId);
         setExtractionResult(res);
 
-        if (res.success && res.data) {
-          setCurrentRecord(res.data);
-          const responseLang = (res as any).detected_language || targetLang;
+        const responseLang = (res as any).detected_language || targetLang;
+
+        // If backend processed a spoken SAVE instruction ("ఇప్పుడు save చేయి")
+        if (res.action === 'saved' && (res as any).record) {
+          const savedRec = (res as any).record;
+          setSavedRecordId(savedRec.id);
+          setCurrentRecord(savedRec);
           if (res.assistant_response) {
             setAssistantResponse(res.assistant_response);
-            playAssistantSpeech(res.assistant_response, responseLang);
+            await playAssistantSpeech(res.assistant_response, responseLang);
+          }
+          await loadInitialData();
+          return;
+        }
+
+        // Updated draft or confirmed discrepancy report
+        if (res.success && res.data) {
+          setCurrentRecord(res.data);
+          if (res.assistant_response) {
+            setAssistantResponse(res.assistant_response);
+            await playAssistantSpeech(res.assistant_response, responseLang);
           }
         }
       } catch (err: any) {
@@ -130,7 +148,7 @@ export function App() {
         setIsProcessing(false);
       }
     },
-    [language, playAssistantSpeech]
+    [language, sessionId, playAssistantSpeech]
   );
 
   // Load database state from SQLite
@@ -168,9 +186,14 @@ export function App() {
     loadInitialData();
   }, [loadInitialData]);
 
-  // Reset Session (clears unconfirmed session draft)
+  // Reset Session (clears unconfirmed session draft & resets multi-turn backend session)
   const handleResetSession = () => {
     cancelRecording();
+    const oldSid = sessionId;
+    const newSid = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    setSessionId(newSid);
+    resetConversationSession(oldSid);
+
     setTranscript('');
     setCurrentRecord(null);
     setExtractionResult(null);
@@ -189,8 +212,9 @@ export function App() {
     try {
       const saved = await createRecord({
         ...currentRecord,
-        notes: currentRecord.notes || transcript
-      });
+        notes: currentRecord.notes || transcript,
+        session_id: sessionId
+      } as any);
 
       setSavedRecordId(saved.id);
       setCurrentRecord(saved);
@@ -200,7 +224,7 @@ export function App() {
         `Receiving record ${saved.record_number} confirmed and saved successfully.`;
 
       setAssistantResponse(confirmMsg);
-      playAssistantSpeech(confirmMsg, language);
+      await playAssistantSpeech(confirmMsg, language);
 
       await loadInitialData();
     } catch (err: any) {

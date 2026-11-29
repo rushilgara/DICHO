@@ -65,8 +65,10 @@ export const VoiceHeroCard: React.FC<VoiceHeroCardProps> = ({
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
   const [showManualInput, setShowManualInput] = useState(false);
 
-  const isRecording = voiceState === 'listening' || voiceState === 'recording' || voiceState === 'requesting_permission';
-  const isBusy = voiceState === 'uploading' || voiceState === 'transcribing' || voiceState === 'extracting' || isProcessing;
+  const isRecording = voiceState === 'recording';
+  const isBusy = voiceState === 'transcribing' || voiceState === 'extracting' || voiceState === 'responding' || isProcessing;
+  const isSpeakingNow = voiceState === 'speaking' || isSpeaking;
+  const isAwaiting = voiceState === 'awaiting_user';
 
   const languages = [
     { code: 'auto', label: 'Auto Detect', native: 'Auto Detect' },
@@ -166,12 +168,18 @@ export const VoiceHeroCard: React.FC<VoiceHeroCardProps> = ({
                   className={`w-16 h-16 rounded-full text-white flex items-center justify-center shadow-lg transition-transform duration-200 active:scale-95 ${
                     isRecording
                       ? 'bg-red-600 ring-4 ring-red-500/20 scale-105'
+                      : isSpeakingNow
+                      ? 'bg-emerald-600 ring-4 ring-emerald-500/20 hover:scale-105 animate-pulse'
+                      : isAwaiting
+                      ? 'bg-gray-950 hover:bg-black ring-4 ring-emerald-500/30 scale-105'
                       : 'bg-gray-950 hover:bg-black hover:scale-105'
                   }`}
-                  aria-label={isRecording ? 'Stop recording' : 'Start voice intake'}
+                  aria-label={isRecording ? 'Stop recording' : isAwaiting ? 'Answer follow-up' : 'Start voice intake'}
                 >
                   {isRecording ? (
                     <Square className="w-6 h-6 text-white fill-white animate-pulse" />
+                  ) : isSpeakingNow ? (
+                    <Volume2 className="w-7 h-7 text-white animate-pulse" />
                   ) : (
                     <Mic className="w-7 h-7 text-white" />
                   )}
@@ -199,16 +207,34 @@ export const VoiceHeroCard: React.FC<VoiceHeroCardProps> = ({
                   </button>
                 )}
               </div>
+            ) : isSpeakingNow ? (
+              <div className="flex items-center justify-center space-x-2 text-emerald-700">
+                <Volume2 className="w-4 h-4 animate-bounce text-emerald-600" />
+                <span className="text-base font-bold">DICHO Speaking...</span>
+                <span className="text-xs text-emerald-600">(Tap mic to answer or interrupt)</span>
+              </div>
             ) : isBusy ? (
               <div className="text-gray-800">
                 <h3 className="text-base font-bold flex items-center justify-center space-x-2">
                   <span className="w-2 h-2 rounded-full bg-gray-900 animate-pulse" />
                   <span>
-                    {voiceState === 'transcribing' || voiceState === 'uploading'
-                      ? 'Processing speech...'
-                      : 'Extracting warehouse details...'}
+                    {voiceState === 'transcribing'
+                      ? 'Transcribing speech with Saaras v4...'
+                      : voiceState === 'extracting'
+                      ? 'Extracting shipment details & context...'
+                      : 'Processing voice intake...'}
                   </span>
                 </h3>
+              </div>
+            ) : isAwaiting ? (
+              <div>
+                <h3 className="text-base font-bold text-gray-900 flex items-center justify-center space-x-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping mr-1" />
+                  <span>Tap to reply / answer follow-up</span>
+                </h3>
+                <p className="text-xs text-gray-500 max-w-sm mt-1">
+                  Press the microphone to answer DICHO or continue the conversation
+                </p>
               </div>
             ) : (
               <div>

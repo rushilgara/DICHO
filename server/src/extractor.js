@@ -110,7 +110,7 @@ export function extractConsignmentId(text) {
 // Extract Supplier Name
 export function extractSupplier(text) {
   const patterns = [
-    /(?:from|supplier(?:\s+is)?|vendor(?:\s+is)?|sent\s+by|dispatched\s+by|నుండి|నుంచి|से)\s+([A-Z\u0C00-\u0C7F\u0900-\u097F][a-zA-Z0-9\s&.,'-\u0C00-\u0C7F\u0900-\u097F]{2,35}?)(?=\s+(?:consignment|shipment|today|we|received|expected|having|with|delivered|\.|\,|$))/i,
+    /(?:from|supplier(?:\s+is)?|vendor(?:\s+is)?|sent\s+by|dispatched\s+by|నుండి|నుంచి|से)\s+([A-Z\u0C00-\u0C7F\u0900-\u097F][a-zA-Z0-9\s&.,'-\u0C00-\u0C7F\u0900-\u097F]{2,35}?)(?=\s+(?:consignment|shipment|today|we|received|expected|having|with|delivered|arrived|\.|\,|$))/i,
     /([A-Z][a-zA-Z0-9\s&.,'-]{2,30}?)\s+(?:textiles|logistics|enterprises|industries|pvt|ltd|limited|corp|supplies|solutions)\b/i
   ];
 
@@ -175,7 +175,7 @@ export function extractProduct(text) {
         .replace(/^(the|a|an|only)\s+/i, '')
         .replace(/\b(pieces|pcs|units|boxes|bags|cartons|items)\b/gi, '')
         .trim();
-      if (clean.length > 2 && !/^(shipment|consignment|order|inventory|goods|material)$/i.test(clean)) {
+      if (clean.length > 2 && !/^(shipment|consignment|order|inventory|goods|material|in\s+good\s+condition|good\s+condition|intact|fine|damaged|missing)$/i.test(clean)) {
         return clean.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
       }
     }
