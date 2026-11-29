@@ -11,6 +11,10 @@ services:
       - PORT=3000
       - NODE_ENV=production
       - DATA_DIR=/app/server/data
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - SARVAM_STT_MODEL=${SARVAM_STT_MODEL:-saaras:v4}
+      - SARVAM_STT_MODE=${SARVAM_STT_MODE:-codemix}
+      - SARVAM_TTS_MODEL=${SARVAM_TTS_MODEL:-bulbul:v4-flash}
     volumes:
       - dicho-data:/app/server/data
 

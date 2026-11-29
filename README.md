@@ -1,276 +1,343 @@
-# DICHO — Voice-First Warehouse Receiving Platform
+# DICHO — Voice-First Warehouse Receiving & Documentation Platform
 
 > **"Speak. Document. Done."**  
-> *A premium, voice-first warehouse receiving and documentation platform for Indian businesses.*
+> *A voice-first warehouse receiving and discrepancy documentation platform tailored for Indian warehouses, logistics hubs, and MSMEs.*
 
 ---
 
-## 📦 Product Overview
+## 1. Project Overview
 
-Warehouse intake workers physically unload dozens of trucks daily and are frequently forced to stop handling cargo to manually fill out paper registers, complicated ERP forms, or spreadsheets. This creates delays, transcription errors, and inventory discrepancies—especially for workers who are far more comfortable speaking their native languages (Telugu, Hindi, English) than typing on small touchscreens.
+**DICHO** is an automated, voice-driven warehouse documentation platform. It eliminates manual paper registers and complex ERP typing by allowing warehouse intake staff to simply describe incoming consignments in natural speech. 
 
-**DICHO** enables workers to describe incoming consignments naturally through speech. It transcribes audio, deterministically extracts shipment data, automatically computes discrepancies, provides intelligent conversational feedback in the speaker's language, and prepares structured receiving records ready for supervisor verification, Goods Received Note (GRN) generation, and Excel/CSV export.
+DICHO transcribes the spoken intake, deterministically extracts structured shipment fields (product name, expected quantity, received quantity, damaged items, supplier, consignment ID), computes short/damaged discrepancies automatically, holds natural multi-turn conversations in the operator's native language, and prepares verified receiving records with Goods Received Note (GRN) generation, discrepancy review workflows, and instant Excel/CSV exports.
 
 ---
 
-## 🎙️ Dual Voice Engine & Zero-Cost Architecture Guarantee
+## 2. Problem Statement
 
-DICHO features a dual-layer voice engine designed for maximum fidelity and strict cost protection:
+In Indian logistics hubs and warehouse receiving docks:
+- **Operational Friction**: Workers physically unloading trucks must stop handling cargo to manually fill paper registers or navigate cumbersome ERP screens on small mobile devices.
+- **Linguistic Barriers**: Frontline warehouse staff communicate fluently in regional Indian languages (Telugu, Hindi, etc.) with natural English code-mixing ("Tenglish", "Hinglish"), whereas traditional logistics software forces rigid English text entry.
+- **Documentation Errors**: Transcribing physical counts by hand causes tally mismatches, delayed discrepancy reporting, and unverified supplier disputes.
+
+---
+
+## 3. Solution
+
+DICHO provides a **hands-free, voice-first receiving experience**:
+- **Speak Naturally**: Operators describe shipments in Telugu, Hindi, English, or mixed vernacular.
+- **Intelligent Context Retention**: DICHO maintains multi-turn session state. If an operator reports *"500 T-shirts రావాలి. 400 వచ్చాయి"*, DICHO calculates 100 missing, asks to confirm the discrepancy report, and understands follow-ups like *"అవును, తయారు చేయి"* and *"ఇప్పుడు save చేయి"*.
+- **Instant Documentation**: Eliminates manual data entry, guarantees zero hallucination through deterministic validation rules, and saves records directly to a persistent SQLite ledger with printable GRNs and supervisor sign-offs.
+
+---
+
+## 4. Target Users
+
+- **Warehouse Intake Operators & Unloading Staff**: Physically counting cartons and pallets on loading docks.
+- **Warehouse Supervisors & Floor Incharges**: Reviewing flagged discrepancies, adding investigation notes, and signing off.
+- **Inventory & Logistics Managers**: Tracking daily receipts, monitoring vendor dispute trends, and exporting master Excel reports for accounting.
+- **Indian MSMEs & 3PL Operators**: Needing an enterprise-grade receiving platform with a ₹0 API budget entry point.
+
+---
+
+## 5. Core Capabilities
+
+1. **Multi-Turn Conversational Receiving**: Maintains state across voice turns; never asks for information already provided.
+2. **Deterministic Multilingual Extraction**: Extracts product names, quantities, and suppliers from Indic scripts (తెలుగు, हिन्दी) and Latin text without LLM hallucinations.
+3. **Automated Discrepancy Reconciliation**: Evaluates received vs. expected vs. damaged quantities according to logistics business logic:
+   $$\text{Missing Quantity} = \max(0, \text{Expected} - \text{Received} - \text{Damaged})$$
+4. **Supervisor Discrepancy Sign-Off**: Specialized workflow for approving, investigating, or resolving short and damaged shipments.
+5. **Printable Goods Received Notes (GRN)**: Clean, printable consignment documentation with itemized audit logs.
+6. **Live Data Export**: One-click master Excel workbook (`.xlsx`) and spreadsheet (`.csv`) generation directly from the persistent database.
+7. **Apple-Inspired Monochromatic Glassmorphism UI**: Floating translucent glass sidebar (`backdrop-blur-xl`), high-contrast data tables, interactive Web Audio API waveform, and responsive layout.
+
+---
+
+## 6. Voice-First Workflow
 
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        AUDIO INPUT (Microphone)                        │
-│                 MediaRecorder + Web Audio API Analyser                 │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-           ┌────────────────────────┴────────────────────────┐
-           ▼                                                 ▼
-┌───────────────────────────┐                     ┌───────────────────────┐
-│      SARVAM AI ENGINE     │ (API key provided)  │   BROWSER FALLBACK    │ (No key needed / ₹0)
-│   • STT: Saaras v4        │                     │   • STT: Web Speech   │
-│   • TTS: Bulbul v4 Flash  │                     │   • TTS: Synthesis    │
-│   • SHA-256 Audio Cache   │                     │   • ₹0 Budget Guard   │
-└──────────┬────────────────┘                     └──────────┬────────────┘
-           │                                                 │
-           └────────────────────────┬────────────────────────┘
-                                    │
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│             MULTILINGUAL DETERMINISTIC EXTRACTION ENGINE               │
-│   • Telugu (తెలుగు script & transliteration)                           │
-│   • Hindi (हिन्दी Devanagari script & transliteration)                 │
-│   • English & Indian English logistics terminology                     │
-│   • Quantity validation & discrepancy formula reconciliation            │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│            LOCAL CONVERSATIONAL ASSISTANT & SQLite LEDGER              │
-│   • Localized spoken response in the speaker's language                │
-│   • Zero fabricated data — clean workspace ready for intake            │
-│   • Supervisor sign-offs, GRN generation, Excel (.xlsx) & CSV export   │
-└────────────────────────────────────────────────────────────────────────┘
+[ Worker Speaks into Mic ]
+            │
+            ▼
+[ Sarvam Saaras v4 STT / Browser Fallback ] ──► Returns Transcript + Spoken Language
+            │
+            ▼
+[ Multi-Turn Context Retention Engine ] ────► Merges with active shipment draft
+            │
+            ▼
+[ Deterministic Extraction & Validator ] ───► Calculates Missing / Damaged / Status
+            │
+            ▼
+[ Sarvam Bulbul v4 Flash TTS ] ─────────────► Speaks back in Native Script / Persona
+            │
+            ▼
+[ Worker Confirms / Instructs Save ] ───────► Persists to SQLite + Updates Dashboard
 ```
 
-### 1. High-Fidelity Sarvam AI Integration (Optional)
-- **Speech-to-Text**: Sarvam AI **Saaras v4** (`model: saaras:v4`, `mode: codemix`, `language_code: unknown`) automatically detects and transcribes regional Indian languages (Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia, English) while preserving code-mixed warehouse terms.
-- **Text-to-Speech**: Sarvam AI **Bulbul v4 Flash** (`model: bulbul:v4-flash`) provides natural, low-latency Indian conversational responses in the detected language.
-- **Quota & Cost Protection**:
-  - Responses are cached in-memory using `SHA-256(speaker + model + language + text)` to prevent redundant API charges.
-  - Sarvam AI calls are strictly triggered by explicit user voice actions—never during background polling, page reloads, or automated loops.
+---
 
-### 2. Browser Native Fallback (Strict ₹0 Budget Mode)
-If `SARVAM_API_KEY` is omitted or unconfigured:
-- The backend automatically signals `{ fallback: true }`.
-- The frontend seamlessly switches to the browser's native **Web Speech API** for transcription and **SpeechSynthesis API** for voice output.
-- **The application remains 100% functional with a ₹0 API budget and zero external dependencies.**
+## 7. Example Receiving & Discrepancy Scenario
+
+### Scenario (Telugu Code-Mixed Intake):
+- **Turn 1 (Operator)**:  
+  *"500 T-shirts రావాలి. Physical count లో 400 మాత్రమే వచ్చాయి. 100 missing ఉన్నాయి. Discrepancy report లో add చేయి."*
+- **Turn 1 (DICHO Response)**:  
+  *"500 T-Shirts రావాల్సి ఉండగా, 400 మాత్రమే వచ్చాయి. 100 పీసులు తక్కువగా ఉన్నట్లు గుర్తించాను. ఈ డిస్క్రెపెన్సీ రిపోర్ట్ తయారు చేయనా?"*
+- **Turn 2 (Operator)**:  
+  *"అవును, తయారు చేయి."*
+- **Turn 2 (DICHO Response)**:  
+  *"డిస్క్రెపెన్సీ రిపోర్ట్ సిద్ధంగా ఉంది. 500 ఆర్డర్ చేయగా, 400 వచ్చాయి (100 మిస్సింగ్). ఇప్పుడు రికార్డును సేవ్ చేయనా?"*
+- **Turn 3 (Operator)**:  
+  *"ఇప్పుడు save చేయి."*
+- **Turn 3 (DICHO Response)**:  
+  *"రిసీవింగ్ రికార్డు [REC-2026-XXXX] విజయవంతంగా సేవ్ చేయబడింది. Discrepancies మరియు రికార్డుల జాబితాలో భద్రపరచబడింది."*
+- **Result**: Record saved in SQLite, flagged in Discrepancies view, reflected in dashboard stats, and exportable to Excel.
 
 ---
 
-## 🎨 Visual Design System
+## 8. Technology Stack
 
-DICHO implements an Apple-inspired monochrome glassmorphism visual language:
-
-- **Floating Glassmorphic Sidebar**: Translucent charcoal (`rgba(18, 18, 20, 0.75)`) surface with multi-layer backdrop blur (`backdrop-blur-xl`), ultra-thin white borders (`border-white/10`), top-edge ambient reflection, soundwave brand emblem, and the `Warehouse Intelligence` sub-label.
-- **Clean Main Workspace**: High-contrast, readable pure white and warm off-white workspace. No unnecessary transparency on functional data tables.
-- **Restrained Monochromatic Palette**: Black, charcoal, white, and subtle neutral greys as dominant colors. Red is never used for branding—it is strictly reserved for operational discrepancies and alerts.
-- **Zero Fabricated Records**: The application boots with a clean, ready workspace. Live Preview and Recent Activity show polished empty states until the user speaks or explicitly clicks **"Load Sample Data"**.
-- **Interactive Voice Center**: Concentric pulsating rings, real-time Web Audio API visualizer waveform, recording duration stopwatch, and instant audio replay bubble.
+- **Frontend**: React 19, TypeScript, Tailwind CSS, Lucide Icons, Vite
+- **Backend**: Node.js (ESM), Express 5, Multer (in-memory audio processing), CORS, Dotenv
+- **Database**: SQLite 3 with Write-Ahead Logging (`WAL` mode) via `better-sqlite3`
+- **Voice Infrastructure**: 
+  - **Speech-to-Text**: Sarvam AI **Saaras v4** (`model: saaras:v4`, `mode: codemix`, auto-detection `language_code: unknown`)
+  - **Text-to-Speech**: Sarvam AI **Bulbul v4 Flash** (`model: bulbul:v4-flash`, native Indic scripts)
+  - **₹0 Fallback**: Browser native Web Speech API & SpeechSynthesis API
+- **Reporting**: SheetJS (`xlsx`) for Excel reports, native CSV formatting
+- **Containerization**: Multi-stage Dockerfile (`node:22-bookworm-slim`), Docker Compose
 
 ---
 
-## 🚀 Quick Start Instructions
+## 9. Architecture Overview
 
-### Option 1: Docker Compose (Single Command)
+DICHO is structured as a unified fullstack application. In production, the Node.js Express server hosts both the backend `/api` endpoints and serves the compiled static Single Page Application (SPA) from `/client/dist`.
 
-Ensure Docker is running and execute:
-
-```bash
-docker compose up --build
+```
+┌────────────────────────────────────────────────────────┐
+│                   BROWSER / CLIENT                     │
+│  React 19 + TypeScript + Tailwind + Web Audio Analyser │
+└───────────────────────────┬────────────────────────────┘
+                            │ HTTP / REST
+                            ▼
+┌────────────────────────────────────────────────────────┐
+│                 EXPRESS 5 BACKEND                      │
+│  • /api/health          • /api/voice/transcribe        │
+│  • /api/voice/status    • /api/voice/speak             │
+│  • /api/extract         • /api/conversation/*          │
+│  • /api/records         • /api/reports/export/*        │
+└─────────────┬───────────────────────────┬──────────────┘
+              │                           │
+              ▼                           ▼
+┌───────────────────────────┐   ┌────────────────────────┐
+│     SARVAM AI CLOUD       │   │  PERSISTENT STORAGE    │
+│  • Saaras v4 (STT)        │   │  • SQLite3 (WAL mode)  │
+│  • Bulbul v4 Flash (TTS)  │   │  • /app/server/data    │
+└───────────────────────────┘   └────────────────────────┘
 ```
 
-Open your browser at:
-👉 **[http://localhost:3000](http://localhost:3000)**
-
-### Option 2: Local Node.js Development
-
-Prerequisites: Node.js 20+ installed.
-
-1. **Install root & client dependencies**:
-   ```bash
-   npm install
-   cd client && npm install && cd ..
-   ```
-
-2. **Configure Environment (Optional)**:
-   Copy `.env.example` to `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-   *(Optional)* Add your `SARVAM_API_KEY`. If left blank, DICHO automatically runs in ₹0 browser fallback mode.
-
-3. **Build Client & Start Server**:
-   ```bash
-   npm run build:client
-   npm start
-   ```
-
-4. Open **[http://localhost:3000](http://localhost:3000)** in Google Chrome or Microsoft Edge.
-
 ---
 
-## 🎬 3-Minute Evaluator Demo Flow
-
-1. **Clean Workspace Verification**:
-   - Open [http://localhost:3000](http://localhost:3000).
-   - Observe the floating dark glassmorphic sidebar and empty **Live Preview** ("Your workspace is ready") with no fabricated draft records.
-2. **Multilingual Voice Intake**:
-   - Select your language in the dropdown (**Telugu**, **Hindi**, or **English**).
-   - Click the central **Mic** button (or click any of the 1-click test scenarios).
-   - **Telugu Scenario**:
-     > *"మొత్తం 600 వాఫిల్ టీషర్టులు రావాలి కానీ 500 మాత్రమే వచ్చాయి. 100 మిస్సింగ్."*
-   - **Hindi Scenario**:
-     > *"600 वॉफल टी-शर्ट आने थे लेकिन 500 ही मिले। 100 कम हैं।"*
-   - **English Scenario**:
-     > *"We expected 600 waffle t-shirts from Vardhman Textiles, but physically counted only 500. 100 pieces are missing."*
-3. **Conversational Feedback**:
-   - DICHO speaks back in the **same language spoken by the user**:
-     - *Telugu*: "600 Waffle T-Shirts రావాల్సి ఉండగా 500 మాత్రమే వచ్చాయి. 100 పీసులు తక్కువగా ఉన్నట్లు గుర్తించాను. డిస్క్రెపెన్సీ రిపోర్ట్ తయారు చేయనా?"
-     - *Hindi*: "600 Waffle T-Shirts आने थे, लेकिन 500 ही मिले। 100 पीस कम हैं। क्या मैं डिस्क्रेपेंसी रिपोर्ट तैयार करूँ?"
-     - *English*: "I understood that 600 Waffle T-Shirts were expected and 500 were received. That means 100 pieces are missing. Shall I prepare the discrepancy report?"
-4. **Instant Structured Preview**:
-   - Live Preview updates with Product (`Waffle T-Shirts`), Expected (`600`), Received (`500`), Missing (`100`), and a discrepancy badge (`Short Shipment`).
-5. **Confirm & Persist**:
-   - Click **"Confirm & Save"**. The shipment is saved to SQLite, and DICHO gives spoken confirmation.
-6. **Supervisor Discrepancy Sign-Off**:
-   - Click **Discrepancies** in the sidebar.
-   - Open the flagged shipment, enter supervisor notes (e.g. *"Supplier contacted for credit note"*), and sign off.
-7. **Export Reports**:
-   - Click **Reports** in the sidebar. Download the **Master Excel Workbook (.xlsx)** or **CSV** file.
-8. **Sample Data Toggle**:
-   - In Settings or the top header, click **"Load Sample Data"** to explore 5 realistic multi-category Indian warehouse records, or click **"Reset Workspace"** to clear back to zero records.
-
----
-
-## 🧠 Deterministic Extraction Engine
-
-The core extractor (`server/src/extractor.js`) uses deterministic multilingual rule parsing to guarantee accuracy and zero hallucination:
-
-- **Indic & Romanized Script Parsing**: Supports native Telugu (`రావాలి`, `వచ్చాయి`, `మిస్సింగ్`), Devanagari Hindi (`आने थे`, `मिले`, `कम हैं`), and English / Hinglish / Tenglish phrasing.
-- **Numeral Normalization**: Automatically converts Eastern Arabic, Devanagari, and Telugu digits to standard Arabic integers.
-- **Discrepancy Formula**:
-  $$\text{Missing} = \max(0, \text{Expected} - \text{Received} - \text{Damaged})$$
-- **Discrepancy Taxonomy**:
-  - `none`: Expected == Received and Damaged == 0 (Status: Complete)
-  - `short_shipment`: Received < Expected and Damaged == 0 (Status: Discrepancy)
-  - `damaged_goods`: Received == Expected and Damaged > 0 (Status: Discrepancy)
-  - `short_and_damaged`: Received < Expected and Damaged > 0 (Status: Discrepancy)
-  - `excess_shipment`: Received > Expected (Status: Discrepancy)
-
----
-
-## 📡 REST API Reference
-
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/health` | Health check & voice engine configuration status |
-| `GET` | `/api/voice/status` | Reports STT/TTS provider, models, and cache size |
-| `POST` | `/api/voice/transcribe` | Transcribes multipart audio via ElevenLabs Scribe v3 (with fallback) |
-| `POST` | `/api/voice/speak` | Synthesizes speech via ElevenLabs Multilingual v2 (with SHA-256 cache) |
-| `POST` | `/api/extract` | Deterministic multilingual NLP parsing with localized assistant response |
-| `GET` | `/api/records` | Lists records with search, filter, sort, and pagination |
-| `POST` | `/api/records` | Creates validated receiving record with audit logging |
-| `GET` | `/api/records/:id` | Retrieves single record with GRN details |
-| `PUT` | `/api/records/:id` | Updates receiving record quantities with auto-recalculation |
-| `DELETE` | `/api/records/:id` | Deletes record with activity log entry |
-| `GET` | `/api/discrepancies` | Lists flagged discrepancies for supervisor review |
-| `POST` | `/api/discrepancies/:id/review` | Supervisor discrepancy sign-off |
-| `GET` | `/api/reports/export/excel` | Generates and streams `.xlsx` Excel workbook |
-| `GET` | `/api/reports/export/csv` | Generates and streams `.csv` spreadsheet |
-| `GET` | `/api/stats` | Dashboard metrics computed live from SQLite |
-| `GET` | `/api/activity` | Recent warehouse audit log |
-| `POST` | `/api/seed` | Seeds 5 realistic sample shipments on demand |
-| `POST` | `/api/reset` | Resets database to clean zero-record state |
-
----
-
-## 🧪 Automated Test Suite
-
-Run the automated test suite verifying both unit logic and API integration:
-
-```bash
-npm test
-```
-
-All 17 tests verify:
-- Indic numeral and spoken word normalization
-- English, native Telugu script, and native Hindi script extraction
-- Damaged goods and complete delivery reconciliation
-- Clarification prompts for missing fields
-- Validation constraints (rejects negative quantities and missing products)
-- REST API health, voice status, record lifecycle, discrepancy sign-offs, and Excel/CSV exports
-
----
-
-## 📁 Repository Structure
+## 10. Project Structure
 
 ```
 d:\DICHO\
 ├── Dockerfile                   # Multi-stage production container build
 ├── docker-compose.yml           # Single-command Docker Compose orchestration
-├── package.json                 # Monorepo scripts & dependencies
-├── README.md                    # Project documentation & architecture
-├── .env.example                 # Environment configuration template
-├── .gitignore                   # Git ignore rules
+├── package.json                 # Unified monorepo scripts & dependencies
+├── README.md                    # Project documentation & release guide
+├── .env.example                 # Safe environment template with placeholders
+├── .gitignore                   # Excludes secrets, node_modules, and databases
+├── .dockerignore                # Optimizes Docker build context
 │
 ├── server/                      # Express & SQLite Backend
-│   ├── data/                    # Persistent SQLite storage directory (dicho.sqlite)
+│   ├── data/                    # Persistent SQLite data directory (dicho.sqlite)
 │   ├── src/
-│   │   ├── server.js            # Express server & static SPA serving
+│   │   ├── server.js            # Express server, static SPA serving, error handlers
 │   │   ├── routes.js            # REST API endpoints & upload handlers
-│   │   ├── db.js                # SQLite schema, WAL mode, queries, sample seeder
-│   │   ├── extractor.js         # Multilingual deterministic NLP engine (Telugu, Hindi, English)
-│   │   ├── conversationService.js # Localized conversational response generator
-│   │   ├── elevenLabsService.js # ElevenLabs Scribe v3 STT & Multilingual v2 TTS with cache
-│   │   ├── validator.js         # Quantity calculation & input validation rules
-│   │   └── exportService.js     # Excel XLSX and CSV generation
-│   └── test/
-│       ├── extractor.test.js    # NLP parsing & multilingual scenario tests
-│       ├── validator.test.js    # Quantity constraints & calculation tests
-│       └── api.test.js          # REST API & voice engine integration tests
+│   │   ├── db.js                # SQLite schema, WAL mode, migrations, seeder
+│   │   ├── extractor.js         # Deterministic multilingual extraction engine
+│   │   ├── conversationService.js # Multi-turn session manager & localized assistant
+│   │   ├── sarvamService.js     # Sarvam Saaras v4 STT & Bulbul v4 Flash TTS client
+│   │   ├── validator.js         # Input validation & quantity constraint checks
+│   │   └── exportService.js     # Excel (.xlsx) workbook and CSV generation
+│   └── test/                    # Node test runner suite (44 tests)
+│       ├── conversation.test.js # Multi-turn conversational session tests
+│       ├── extractor.test.js    # Rule-based NLP extraction tests
+│       ├── language.test.js     # Multilingual detection & script tests
+│       ├── sarvam.test.js       # Voice engine fallback & keyterm tests
+│       ├── validator.test.js    # Quantity constraints & validation tests
+│       └── api.test.js          # REST API integration tests
 │
 └── client/                      # React + TypeScript + Vite Frontend
+    ├── package.json             # Frontend dependencies
     ├── src/
     │   ├── api/client.ts        # Typed API client
     │   ├── hooks/
-    │   │   └── useVoiceRecorder.ts # Dual ElevenLabs & Web Speech recorder with AudioContext visualizer
+    │   │   └── useVoiceRecorder.ts # Dual Sarvam & Web Speech recorder with visualizer
     │   ├── components/
-    │   │   ├── Sidebar.tsx      # Apple-style monochrome floating glassmorphic navigation
-    │   │   ├── Header.tsx       # Search bar, system status, sample data controls
-    │   │   ├── VoiceHeroCard.tsx# Live ripple mic, real-time waveform, localized assistant speech bubble
-    │   │   ├── LivePreviewCard.tsx # Clean empty state & structured receiving report preview
-    │   │   ├── RecentActivityCard.tsx # Clean activity feed with relative timestamps
+    │   │   ├── Sidebar.tsx      # Apple-style monochrome floating glassmorphic nav
+    │   │   ├── Header.tsx       # Search bar, system status, sample data toggle
+    │   │   ├── VoiceHeroCard.tsx# Live ripple mic, waveform, assistant speech bubble
+    │   │   ├── LivePreviewCard.tsx # Clean empty state & structured receiving report
+    │   │   ├── RecentActivityCard.tsx # Audit activity feed with relative timestamps
     │   │   ├── RecordDetailModal.tsx # Printable Goods Received Note (GRN)
     │   │   ├── RecordEditModal.tsx   # Quantity editor & auto-recalculator
     │   │   └── DiscrepancyReviewModal.tsx # Supervisor sign-off modal
     │   ├── pages/
-    │   │   ├── HomePage.tsx     # Primary dashboard from reference design
+    │   │   ├── HomePage.tsx     # Primary intake dashboard
     │   │   ├── RecordsPage.tsx  # All Records data table
     │   │   ├── DiscrepanciesPage.tsx # Discrepancy audit workbench
     │   │   ├── ReportsPage.tsx  # GRN & Discrepancy reports center
-    │   │   └── SettingsPage.tsx # Warehouse profile, voice engine status & demo data controls
+    │   │   └── SettingsPage.tsx # Warehouse profile, voice status & controls
     │   ├── types/index.ts       # TypeScript schemas
     │   └── App.tsx              # Main application shell & router
     ├── tailwind.config.js       # Design system styling & custom animations
-    └── vite.config.ts           # Bundler configuration with backend proxy
+    └── vite.config.ts           # Vite bundler configuration
 ```
 
 ---
 
-## 🏆 Key Architectural Principles Achieved
+## 11. Local Installation Instructions
 
-1. **Speak Naturally. DICHO Structures. Supervisors Verify**: Real voice interaction without requiring warehouse workers to type.
-2. **Strict ₹0 Budget Protection**: Fully functional out of the box with zero external keys, plus high-accuracy optional ElevenLabs support with quota protection caching.
-3. **Zero Fabricated Records**: The workspace boots clean. No fake default draft cards or imaginary activity items.
-4. **Authentic Multilingual Support**: True Telugu, Hindi, and English recognition, extraction, and spoken conversational responses.
-5. **Production Quality**: Monochrome Apple-style glassmorphism UI, 100% persistent SQLite storage, printable Goods Received Notes, and instant Excel exports.
+### Prerequisites
+- Node.js 20+ (tested on Node.js 22 & 24)
+- npm 10+
+
+### Steps
+1. **Clone the repository**:
+   ```bash
+   git clone https://github.com/<your-username>/DICHO.git
+   cd DICHO
+   ```
+
+2. **Install dependencies**:
+   ```bash
+   npm install
+   cd client && npm install && cd ..
+   ```
+
+3. **Configure Environment Variables**:
+   Copy `.env.example` to `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+   *(Optional)* Add your `SARVAM_API_KEY`. If left empty, DICHO automatically runs in ₹0 browser fallback mode.
+
+4. **Build Frontend**:
+   ```bash
+   npm run build:client
+   ```
+
+5. **Start Production Server**:
+   ```bash
+   npm start
+   ```
+
+6. Open your browser at **[http://localhost:3000](http://localhost:3000)**.
+
+---
+
+## 12. Docker Compose Setup
+
+DICHO is packaged with a production-ready, multi-stage `Dockerfile` and `docker-compose.yml`.
+
+### Start with Docker Compose
+```bash
+docker compose up --build -d
+```
+
+### Inspect Container Status & Logs
+```bash
+docker compose ps
+docker compose logs -f
+```
+
+### Clean-Start Requirement
+The application starts cleanly even when `SARVAM_API_KEY` is omitted. The backend reports `{ fallback: true }`, and the user can interact using the browser's speech synthesis or demo scenarios without error.
+
+### Stop Container (Preserving SQLite Data)
+```bash
+docker compose down
+```
+*(Note: Do not pass `-v` unless you intentionally want to delete persistent database volumes).*
+
+---
+
+## 13. Environment Variables Reference
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `PORT` | No | `3000` | Port on which the application listens |
+| `NODE_ENV` | No | `production` | Node runtime environment |
+| `DATA_DIR` | No | `./server/data` | Directory where SQLite (`dicho.sqlite`) is stored |
+| `SARVAM_API_KEY` | No | `""` (Empty) | Sarvam AI API subscription key |
+| `SARVAM_STT_ENABLED` | No | `true` | Enables/disables Sarvam Speech-to-Text |
+| `SARVAM_TTS_ENABLED` | No | `true` | Enables/disables Sarvam Text-to-Speech |
+| `SARVAM_STT_MODEL` | No | `saaras:v4` | Sarvam STT model identifier |
+| `SARVAM_STT_MODE` | No | `codemix` | STT mode (`codemix` preserves Indic-English mixing) |
+| `SARVAM_TTS_MODEL` | No | `bulbul:v4-flash`| Sarvam TTS model identifier |
+| `SARVAM_TTS_SPEAKER`| No | `shubh_enhi_ads`| Default voice persona |
+| `SARVAM_TTS_PACE` | No | `1.0` | Playback speed multiplier |
+
+---
+
+## 14. Sarvam AI Voice Integration
+
+When a valid `SARVAM_API_KEY` is provided in `.env`:
+- **Saaras v4**: Audio is recorded in chunks, capped at 29s (to strictly comply with the 30s synchronous REST limit), and sent to `https://api.sarvam.ai/speech-to-text`. Keyterms are automatically sanitized ($\le 50$ terms, $\le 64$ characters).
+- **Bulbul v4 Flash**: Natural Indic voice synthesis is requested via `https://api.sarvam.ai/text-to-speech` using native Indic script and cached in-memory with SHA-256 digests.
+- **₹0 Browser Fallback**: If no key is configured, the backend returns `{ fallback: true }`, prompting the client to use the browser Web Speech API. The application never crashes due to missing keys.
+
+---
+
+## 15. Testing Instructions
+
+Run the complete automated test suite:
+```bash
+npm test
+```
+
+The test runner executes 44 tests across 6 suites with zero external network dependencies:
+- **`conversation.test.js`**: Multi-turn session persistence, intent detection (save, confirm, cancel), context retention, Telugu/Hindi/English language preservation, and the final acceptance scenario.
+- **`extractor.test.js`**: Deterministic multilingual rule extraction, Telugu and Devanagari script parsing, and numeral word parsing.
+- **`language.test.js`**: Native script detection, code-switching analysis, and localized response formatting.
+- **`sarvam.test.js`**: Keyterm sanitization constraints, BCP-47 language mappings, and safe unconfigured fallback behavior.
+- **`validator.test.js`**: Negative quantity rejection, discrepancy classification, and excess shipment logic.
+- **`api.test.js`**: Express endpoint verification, database reset/seed lifecycle, and Excel/CSV streaming.
+
+---
+
+## 16. Database Persistence Explanation
+
+- **Engine**: SQLite 3 using the high-performance `better-sqlite3` driver.
+- **Concurrency**: Write-Ahead Logging (`WAL` mode) is enabled for non-blocking concurrent reads and fast atomic writes.
+- **Storage Location**: Configurable via `DATA_DIR` (defaults to `./server/data/dicho.sqlite`). In Docker Compose and Railway, this path is mounted to a persistent volume (`/app/server/data`).
+- **Persistence Verification**: Records remain intact across container restarts and application redeployments. Database initialization scripts run with `CREATE TABLE IF NOT EXISTS` and never overwrite existing data.
+
+---
+
+## 17. Deployment Architecture
+
+### Primary Platform: Railway
+- Deploys the unified multi-stage `Dockerfile`.
+- Uses a Railway Persistent Volume mounted at `/app/server/data` to guarantee that SQLite records, reviews, and logs survive container restarts.
+- Binds to `0.0.0.0` and respects dynamic `process.env.PORT`.
+
+### Fallback Platform: Render
+- Can be deployed as a Docker Web Service with a Render Persistent Disk attached at `/app/server/data`.
+- Health check configured at `/api/health`.
+
+---
+
+## 18. Known Limitations
+
+1. **Synchronous Voice Endpoint Limit**: Sarvam Saaras v4 synchronous REST API supports up to 30 seconds of audio per request. DICHO enforces a 29-second auto-stop guard to prevent gateway timeouts.
+2. **Offline Mode**: If both Sarvam AI credentials are absent and the user is running an older browser without native Web Speech API support, speech-to-text falls back to manual text entry or 1-click test chips.
+3. **Single-Node SQLite**: SQLite is designed for single-node deployments. If scaling horizontally to multiple replicas, a distributed database like PostgreSQL would be required.
+
+---
+
+## 19. License
+
+This project is licensed under the MIT License.
