@@ -284,8 +284,8 @@ export function useVoiceRecorder({
               setErrorMessage('No speech detected. Please tap the microphone and speak again.');
             }
           } else if (response.status === 503) {
-            console.log('[VoiceRecorder] Cloud voice STT unavailable.');
-            setErrorMessage('Voice engine is offline or API key is not configured. Use manual input or demo chips.');
+            console.log('[VoiceRecorder] Sarvam AI STT not configured on server.');
+            setErrorMessage('Sarvam AI API key is not configured on this server. Add SARVAM_API_KEY in Vercel Environment Variables and redeploy, or use manual input / demo chips.');
             setState('awaiting_user');
           } else {
             const errData = await response.json().catch(() => ({}));
