@@ -107,3 +107,13 @@ test('extractShipmentRecord identifies missing fields and suggests clarification
   assert.ok(result.clarifications.length > 0);
   assert.ok(result.clarifications.some(c => c.includes('expected quantity')));
 });
+
+test('parseSpokenNumber handles valid Telugu thousands and rejects temporal వేళ/వేల', () => {
+  assert.strictEqual(parseSpokenNumber('వెయ్యి'), 1000);
+  assert.strictEqual(parseSpokenNumber('రెండు వేల'), 2000);
+  assert.strictEqual(parseSpokenNumber('మూడు వేల'), 3000);
+  assert.strictEqual(parseSpokenNumber('ఈ వేళ'), null);
+  assert.strictEqual(parseSpokenNumber('వచ్చిన వేళ'), null);
+  assert.strictEqual(parseSpokenNumber('రావాల్సిన వేల'), null);
+  assert.strictEqual(parseSpokenNumber('ee vela'), null);
+});

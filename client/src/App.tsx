@@ -53,7 +53,8 @@ export function App() {
   const [voiceEngineStatus, setVoiceEngineStatus] = useState<VoiceEngineStatus | null>(null);
 
   // Multi-Turn Persistent Receiving Session ID
-  const [sessionId, setSessionId] = useState<string>(() => `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+  const createSessionId = () => `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const [sessionId, setSessionId] = useState<string>(createSessionId);
 
   // Active Intake Session State (Starts clean and unpopulated)
   const [currentRecord, setCurrentRecord] = useState<Partial<ReceivingRecord> | null>(null);
@@ -126,6 +127,7 @@ export function App() {
           const savedRec = (res as any).record;
           setSavedRecordId(savedRec.id);
           setCurrentRecord(savedRec);
+          setSessionId(createSessionId());
           if (res.assistant_response) {
             setAssistantResponse(res.assistant_response);
             await playAssistantSpeech(res.assistant_response, responseLang);
@@ -134,7 +136,8 @@ export function App() {
           return;
         }
 
-        // Updated draft or confirmed discrepancy report
+        // Updated draft or confirmed discrepancy report for active intake
+        setSavedRecordId(null);
         if (res.success && res.data) {
           setCurrentRecord(res.data);
           if (res.assistant_response) {
@@ -218,6 +221,7 @@ export function App() {
 
       setSavedRecordId(saved.id);
       setCurrentRecord(saved);
+      setSessionId(createSessionId());
 
       const confirmMsg =
         (saved as any).confirmation_message ||

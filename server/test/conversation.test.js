@@ -285,3 +285,76 @@ test('15. Final Acceptance Scenario runs end-to-end exactly as specified', () =>
   assert.strictEqual(dbRecord.product_name, 'T-Shirts');
   assert.strictEqual(dbRecord.status, 'Discrepancy');
 });
+
+test('16. Regression: Saved shipment closes intake and does NOT leak 1000 T-Shirts into next shipment', () => {
+  const sessionId = `test_sess_no_leak_${Date.now()}`;
+
+  // Shipment A: 500 T-Shirts, save via voice
+  const a1 = processConversationTurn(sessionId, '500 T-shirts expected and 500 received from Vardhman Textiles.', 'en-IN');
+  assert.strictEqual(a1.data.product_name, 'T-Shirts');
+  assert.strictEqual(a1.data.expected_quantity, 500);
+  const a2 = processConversationTurn(sessionId, 'Save it now.', 'en-IN');
+  assert.strictEqual(a2.action, 'saved');
+
+  // Shipment B on the same sessionId: 100 safety helmets
+  const b1 = processConversationTurn(sessionId, '100 safety helmets expected and 100 received.', 'en-IN');
+  assert.strictEqual(b1.data.product_name, 'Safety Helmets');
+  assert.strictEqual(b1.data.expected_quantity, 100);
+  assert.strictEqual(b1.data.received_quantity, 100);
+  assert.strictEqual(b1.data.supplier_name, '');
+
+  // Shipment C on the same sessionId with generic product ("1000 cartons received") must NOT inherit T-Shirts or Safety Helmets
+  processConversationTurn(sessionId, 'Save it now.', 'en-IN');
+  const c1 = processConversationTurn(sessionId, 'Received 200 cartons.', 'en-IN');
+  assert.notStrictEqual(c1.data.product_name, 'T-Shirts');
+  assert.notStrictEqual(c1.data.product_name, 'Safety Helmets');
+  assert.strictEqual(c1.data.received_quantity, 200);
+});
+
+test('17. Regression: Switching to a new product in an active session resets prior quantities and supplier', () => {
+  const sessionId = `test_sess_switch_${Date.now()}`;
+  const t1 = processConversationTurn(sessionId, 'Expected 500 T-Shirts from Vardhman Textiles, received 400.', 'en-IN');
+  assert.strictEqual(t1.data.product_name, 'T-Shirts');
+  assert.strictEqual(t1.data.expected_quantity, 500);
+
+  // User starts describing a completely different product without saving first
+  const t2 = processConversationTurn(sessionId, 'Expected 250 bags of Basmati rice, received 250.', 'en-IN');
+  assert.strictEqual(t2.data.product_name, 'Basmati Rice');
+  assert.strictEqual(t2.data.expected_quantity, 250);
+  assert.strictEqual(t2.data.received_quantity, 250);
+  assert.strictEqual(t2.data.missing_quantity, 0);
+  assert.strictEqual(t2.data.supplier_name, '');
+});
+
+test('18. Regression: Active clarification retains product name across turns', () => {
+  const sessionId = `test_sess_retain_${Date.now()}`;
+  const t1 = processConversationTurn(sessionId, 'Received 250 bags of Basmati rice.', 'en-IN');
+  assert.strictEqual(t1.data.product_name, 'Basmati Rice');
+  assert.strictEqual(t1.data.received_quantity, 250);
+
+  // Clarification answer with only quantity
+  const t2 = processConversationTurn(sessionId, '300 were expected.', 'en-IN');
+  assert.strictEqual(t2.data.product_name, 'Basmati Rice');
+  assert.strictEqual(t2.data.expected_quantity, 300);
+  assert.strictEqual(t2.data.received_quantity, 250);
+  assert.strictEqual(t2.data.missing_quantity, 50);
+});
+
+test('19. Regression: Telugu temporal phrases with వేళ / వేల do not extract 1000', () => {
+  const sessionId = `test_sess_telugu_vela_${Date.now()}`;
+  const res = processConversationTurn(sessionId, 'ఈ వేళ Basmati rice 250 వచ్చాయి.', 'te-IN');
+  assert.strictEqual(res.data.product_name, 'Basmati Rice');
+  assert.strictEqual(res.data.received_quantity, 250);
+  assert.notStrictEqual(res.data.expected_quantity, 1000);
+  assert.notStrictEqual(res.data.received_quantity, 1000);
+});
+
+test('20. Regression: Session reset clears draft completely', () => {
+  const sessionId = `test_sess_reset_${Date.now()}`;
+  processConversationTurn(sessionId, 'Expected 600 T-Shirts, received 500.', 'en-IN');
+  resetSession(sessionId);
+  const fresh = processConversationTurn(sessionId, 'Received 100 safety helmets.', 'en-IN');
+  assert.strictEqual(fresh.data.product_name, 'Safety Helmets');
+  assert.strictEqual(fresh.data.received_quantity, 100);
+  assert.notStrictEqual(fresh.data.expected_quantity, 600);
+});

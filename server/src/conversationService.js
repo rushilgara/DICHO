@@ -23,6 +23,25 @@ import {
 const conversationSessions = new Map();
 const MAX_SESSIONS = 500;
 
+export function createEmptyDraft(language = 'en-IN', now = new Date().toISOString()) {
+  const effectiveLang = language && language !== 'auto' ? language : 'en-IN';
+  return {
+    consignment_id: '',
+    product_name: '',
+    supplier_name: '',
+    expected_quantity: 0,
+    received_quantity: 0,
+    missing_quantity: 0,
+    damaged_quantity: 0,
+    discrepancy_type: 'none',
+    discrepancy_message: '',
+    status: 'Pending Review',
+    notes: '',
+    receiving_date: now.split('T')[0],
+    audio_language: effectiveLang
+  };
+}
+
 export function getOrCreateSession(sessionId = null, initialLanguage = 'en-IN') {
   const sid = sessionId && typeof sessionId === 'string' && sessionId.trim()
     ? sessionId.trim()
@@ -43,21 +62,7 @@ export function getOrCreateSession(sessionId = null, initialLanguage = 'en-IN') 
     id: sid,
     detected_language: initialLanguage && initialLanguage !== 'auto' ? initialLanguage : 'en-IN',
     conversation_history: [],
-    current_draft: {
-      consignment_id: '',
-      product_name: '',
-      supplier_name: '',
-      expected_quantity: 0,
-      received_quantity: 0,
-      missing_quantity: 0,
-      damaged_quantity: 0,
-      discrepancy_type: 'none',
-      discrepancy_message: '',
-      status: 'Pending Review',
-      notes: '',
-      receiving_date: now.split('T')[0],
-      audio_language: initialLanguage && initialLanguage !== 'auto' ? initialLanguage : 'en-IN'
-    },
+    current_draft: createEmptyDraft(initialLanguage, now),
     missing_required_fields: ['product_name', 'expected_quantity', 'received_quantity'],
     pending_clarification: null,
     session_status: 'in_progress', // 'in_progress' | 'ready_for_review' | 'confirmed' | 'saved' | 'cancelled'
@@ -406,6 +411,34 @@ export function processConversationTurn(sessionId, rawTranscript, languageHint =
   // Case D: User provides shipment information or answers a clarification question
   // 1. Extract fields from the new turn:
   const newExt = extractShipmentRecord(transcript, effectiveLang);
+
+  // Determine whether this turn begins a new independent shipment intake
+  const isClosedSession = session.session_status === 'saved' || session.session_status === 'cancelled';
+  const prevDraft = session.current_draft;
+  const hasNewSpecificProduct = Boolean(
+    newExt.data?.product_name &&
+    newExt.data.product_name !== 'Warehouse Shipment' &&
+    prevDraft.product_name &&
+    prevDraft.product_name !== 'Warehouse Shipment' &&
+    newExt.data.product_name.toLowerCase() !== prevDraft.product_name.toLowerCase()
+  );
+  const isCompleteNewStatement = Boolean(
+    !session.pending_clarification &&
+    prevDraft.expected_quantity > 0 &&
+    prevDraft.received_quantity > 0 &&
+    newExt.data?.expected_quantity > 0 &&
+    newExt.data?.received_quantity > 0
+  );
+
+  if (isClosedSession || hasNewSpecificProduct || isCompleteNewStatement) {
+    session.current_draft = createEmptyDraft(effectiveLang);
+    session.pending_clarification = null;
+    session.session_status = 'in_progress';
+    session.saved_record_id = null;
+    session.saved_record = null;
+    session.missing_required_fields = ['product_name', 'expected_quantity', 'received_quantity'];
+  }
+
   const draft = session.current_draft;
 
   // 2. Intelligent merge logic:

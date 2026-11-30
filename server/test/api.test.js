@@ -167,3 +167,18 @@ test('Clean workspace lifecycle: reset clears records and activity, seed populat
   // 6. Reset again to leave clean state
   await fetch(`${baseUrl}/reset`, { method: 'POST' });
 });
+
+test('POST /api/voice/transcribe rejects tiny/aborted audio payloads cleanly', async () => {
+  const formData = new FormData();
+  const tinyBlob = new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], { type: 'audio/webm' });
+  formData.append('audio', tinyBlob, 'aborted.webm');
+  formData.append('language', 'auto');
+
+  const res = await fetch(`${baseUrl}/voice/transcribe`, {
+    method: 'POST',
+    body: formData
+  });
+  assert.strictEqual(res.status, 400);
+  const body = await res.json();
+  assert.ok(body.error);
+});

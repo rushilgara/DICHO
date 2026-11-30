@@ -51,6 +51,12 @@ router.post('/voice/transcribe', upload.single('audio'), async (req, res) => {
     if (!req.file) {
       return res.status(400).json({ error: 'Audio file is required' });
     }
+    if (!req.file.buffer || req.file.buffer.length < 50) {
+      return res.status(400).json({
+        error: 'Audio recording is empty or too short',
+        message: 'No audio payload captured. Please tap the microphone and speak clearly.'
+      });
+    }
 
     const language = req.body.language || 'auto';
     const status = getVoiceEngineStatus();

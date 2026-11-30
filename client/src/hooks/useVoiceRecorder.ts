@@ -46,6 +46,8 @@ export function useVoiceRecorder({
   const animationFrameRef = useRef<number | null>(null);
   const timerIntervalRef = useRef<any>(null);
   const currentAudioElementRef = useRef<HTMLAudioElement | null>(null);
+  const recordingStartTimeRef = useRef<number>(0);
+  const isSubmittingRef = useRef<boolean>(false);
 
   // Stop any active audio playback immediately (safe interruption)
   const stopPlayback = useCallback(() => {
@@ -131,6 +133,10 @@ export function useVoiceRecorder({
 
   // Start Real Audio Recording
   const startRecording = async () => {
+    if (isSubmittingRef.current) {
+      return;
+    }
+
     // 1. If audio is speaking, safely interrupt playback immediately
     stopPlayback();
 
@@ -181,6 +187,7 @@ export function useVoiceRecorder({
       };
 
       recorder.onstart = () => {
+        recordingStartTimeRef.current = Date.now();
         setState('recording');
         // Timer for duration, automatically stopping at 29s to respect 30s synchronous REST limit
         timerIntervalRef.current = setInterval(() => {
@@ -211,6 +218,10 @@ export function useVoiceRecorder({
 
   // Stop Recording and Process with Saaras v4
   const stopRecording = useCallback(async () => {
+    if (isSubmittingRef.current) {
+      return;
+    }
+
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
       timerIntervalRef.current = null;
@@ -223,6 +234,7 @@ export function useVoiceRecorder({
       return;
     }
 
+    isSubmittingRef.current = true;
     setState('transcribing');
 
     return new Promise<void>((resolve) => {
@@ -230,19 +242,26 @@ export function useVoiceRecorder({
         // Release hardware mic tracks immediately
         cleanupHardwareTracks();
 
-        const audioBlob = new Blob(audioChunksRef.current, {
+        const chunks = audioChunksRef.current;
+        audioChunksRef.current = [];
+        const elapsedMs = Date.now() - (recordingStartTimeRef.current || Date.now());
+
+        const audioBlob = new Blob(chunks, {
           type: recorder.mimeType || 'audio/webm'
         });
 
-        if (audioBlob.size === 0) {
+        // Guard against empty or ultra-short aborted recordings (header-only blobs)
+        if (chunks.length === 0 || audioBlob.size === 0 || (elapsedMs < 250 && audioBlob.size < 200)) {
+          isSubmittingRef.current = false;
           setState('awaiting_user');
+          setErrorMessage('Recording was too short or empty. Tap the microphone and speak clearly.');
           resolve();
           return;
         }
 
         try {
           setState('transcribing');
-          console.log(`[VoiceRecorder] Uploading audio recording (${audioBlob.size} bytes)...`);
+          console.log(`[VoiceRecorder] Uploading audio recording (${audioBlob.size} bytes, ${elapsedMs}ms)...`);
 
           const formData = new FormData();
           formData.append('audio', audioBlob, 'intake.webm');
@@ -278,6 +297,7 @@ export function useVoiceRecorder({
           setErrorMessage(err.message || 'Failed to process voice recording');
           if (onError) onError(err.message);
         } finally {
+          isSubmittingRef.current = false;
           resolve();
         }
       };
@@ -286,6 +306,7 @@ export function useVoiceRecorder({
         recorder.stop();
       } catch (e) {
         cleanupHardwareTracks();
+        isSubmittingRef.current = false;
         setState('awaiting_user');
         resolve();
       }

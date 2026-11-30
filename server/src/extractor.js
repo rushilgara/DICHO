@@ -48,13 +48,25 @@ export function normalizeText(text) {
   return str;
 }
 
+// Spoken words that only multiply a preceding number by 1000 (never standalone 1000)
+const MULTIPLIER_ONLY_THOUSANDS = new Set(['vela', 'వేల']);
+
 // Convert word phrases like "five hundred", "600", "ఆరు వందలు", "छह सौ" into numerical values
 export function parseSpokenNumber(str) {
   if (!str) return null;
-  const clean = normalizeText(str).toLowerCase().replace(/,/g, '');
+  let clean = normalizeText(str).toLowerCase().replace(/,/g, '');
   if (/^\d+$/.test(clean)) {
     return parseInt(clean, 10);
   }
+
+  // Strip Telugu temporal expressions ("ఈ వేళ", "వచ్చిన వేళ", "రావాల్సిన వేళ", etc.)
+  // before tokenizing so they are never mistaken for the quantity 1000.
+  clean = clean.replace(
+    /(?:^|[\s,.\-!?:;])(?:ఈ|ఆ|వచ్చిన|రావాల్సిన|ee|aa|vachina|ravalsina)\s+(?:వేళ|వేల|vela)(?=$|[\s,.\-!?:;])/gi,
+    ' '
+  ).trim();
+
+  if (!clean) return null;
 
   const tokens = clean.split(/[\s-]+/);
   let total = 0;
@@ -69,14 +81,20 @@ export function parseSpokenNumber(str) {
       const val = NUMBER_WORDS[token];
       if (val === 100) {
         current = (current === 0 ? 1 : current) * 100;
+        matched = true;
       } else if (val === 1000) {
+        if (MULTIPLIER_ONLY_THOUSANDS.has(token) && current === 0) {
+          // "వేల" / "vela" without a preceding multiplier is ambiguous/temporal, not 1000
+          continue;
+        }
         current = (current === 0 ? 1 : current) * val;
         total += current;
         current = 0;
+        matched = true;
       } else {
         current += val;
+        matched = true;
       }
-      matched = true;
     }
   }
 
