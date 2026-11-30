@@ -395,7 +395,13 @@ router.put('/records/:id', (req, res) => {
       return res.status(404).json({ error: 'Record not found' });
     }
 
-    const validation = validateRecordInput({ ...existing, ...req.body });
+    const validation = validateRecordInput({
+      ...existing,
+      ...req.body,
+      // Recompute discrepancy_type and status from updated quantities unless explicitly overridden
+      discrepancy_type: req.body.discrepancy_type !== undefined ? req.body.discrepancy_type : undefined,
+      status: req.body.status !== undefined ? req.body.status : undefined
+    });
     if (!validation.valid) {
       return res.status(400).json({ errors: validation.errors });
     }

@@ -182,3 +182,64 @@ test('POST /api/voice/transcribe rejects tiny/aborted audio payloads cleanly', a
   const body = await res.json();
   assert.ok(body.error);
 });
+
+test('PUT /api/records/:id recomputes discrepancy and status when quantities are fixed', async () => {
+  const createRes = await fetch(`${baseUrl}/records`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      product_name: 'Audit Test Helmets',
+      expected_quantity: 100,
+      received_quantity: 80
+    })
+  });
+  assert.strictEqual(createRes.status, 201);
+  const created = await createRes.json();
+  assert.strictEqual(created.missing_quantity, 20);
+  assert.strictEqual(created.status, 'Discrepancy');
+
+  const updateRes = await fetch(`${baseUrl}/records/${created.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ received_quantity: 100 })
+  });
+  assert.strictEqual(updateRes.status, 200);
+  const updated = await updateRes.json();
+  assert.strictEqual(updated.missing_quantity, 0);
+  assert.strictEqual(updated.discrepancy_type, 'none');
+  assert.strictEqual(updated.status, 'Complete');
+
+  await fetch(`${baseUrl}/records/${created.id}`, { method: 'DELETE' });
+});
+
+test('PUT /api/settings updates warehouse settings and empty exports succeed', async () => {
+  const getRes = await fetch(`${baseUrl}/settings`);
+  assert.strictEqual(getRes.status, 200);
+  const orig = await getRes.json();
+
+  const putRes = await fetch(`${baseUrl}/settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...orig, warehouse_name: 'Audit Test Hub, WH-99' })
+  });
+  assert.strictEqual(putRes.status, 200);
+  const updated = await putRes.json();
+  assert.strictEqual(updated.warehouse_name, 'Audit Test Hub, WH-99');
+
+  // Restore original warehouse name
+  await fetch(`${baseUrl}/settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(orig)
+  });
+
+  // Empty export check
+  await fetch(`${baseUrl}/reset`, { method: 'POST' });
+  const csvEmpty = await fetch(`${baseUrl}/reports/export/csv`);
+  assert.strictEqual(csvEmpty.status, 200);
+  const csvText = await csvEmpty.text();
+  assert.ok(csvText.includes('Record Number'));
+
+  const xlsxEmpty = await fetch(`${baseUrl}/reports/export/excel`);
+  assert.strictEqual(xlsxEmpty.status, 200);
+});

@@ -17,23 +17,39 @@ export const RecordEditModal: React.FC<RecordEditModalProps> = ({
   onSave,
   isSaving = false
 }) => {
-  if (!isOpen || !record) return null;
-
   const [formData, setFormData] = useState({
-    product_name: record.product_name || '',
-    supplier_name: record.supplier_name || '',
-    consignment_id: record.consignment_id || '',
-    expected_quantity: record.expected_quantity ?? 0,
-    received_quantity: record.received_quantity ?? 0,
-    damaged_quantity: record.damaged_quantity ?? 0,
-    receiving_date: record.receiving_date || new Date().toISOString().split('T')[0],
-    notes: record.notes || '',
-    status: record.status || 'Pending Review'
+    product_name: record?.product_name || '',
+    supplier_name: record?.supplier_name || '',
+    consignment_id: record?.consignment_id || '',
+    expected_quantity: record?.expected_quantity ?? 0,
+    received_quantity: record?.received_quantity ?? 0,
+    damaged_quantity: record?.damaged_quantity ?? 0,
+    receiving_date: record?.receiving_date || new Date().toISOString().split('T')[0],
+    notes: record?.notes || '',
+    status: record?.status || 'Pending Review'
   });
 
   const [computedMissing, setComputedMissing] = useState<number>(0);
   const [computedDiscrepancy, setComputedDiscrepancy] = useState<string>('none');
   const [error, setError] = useState<string | null>(null);
+
+  // Sync form state whenever target record or modal open state changes
+  useEffect(() => {
+    if (record) {
+      setFormData({
+        product_name: record.product_name || '',
+        supplier_name: record.supplier_name || '',
+        consignment_id: record.consignment_id || '',
+        expected_quantity: record.expected_quantity ?? 0,
+        received_quantity: record.received_quantity ?? 0,
+        damaged_quantity: record.damaged_quantity ?? 0,
+        receiving_date: record.receiving_date || new Date().toISOString().split('T')[0],
+        notes: record.notes || '',
+        status: record.status || 'Pending Review'
+      });
+      setError(null);
+    }
+  }, [record, isOpen]);
 
   // Recalculate on any quantity change
   useEffect(() => {
@@ -69,6 +85,8 @@ export const RecordEditModal: React.FC<RecordEditModalProps> = ({
     setComputedDiscrepancy(disc);
     setFormData((prev) => ({ ...prev, status: stat as any }));
   }, [formData.expected_quantity, formData.received_quantity, formData.damaged_quantity]);
+
+  if (!isOpen || !record) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

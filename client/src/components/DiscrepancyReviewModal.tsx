@@ -21,11 +21,11 @@ export const DiscrepancyReviewModal: React.FC<DiscrepancyReviewModalProps> = ({
   onSubmitReview,
   isSubmitting = false
 }) => {
-  if (!isOpen || !record) return null;
-
   const [reviewStatus, setReviewStatus] = useState<'Resolved' | 'Reviewed' | 'Escalated'>('Resolved');
   const [reviewNotes, setReviewNotes] = useState('Supplier contacted. Credit note issued for missing units.');
   const [reviewerName, setReviewerName] = useState('Ravi Kumar (Supervisor)');
+
+  if (!isOpen || !record) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

@@ -17,6 +17,8 @@ import {
   fetchStats,
   fetchActivityLogs,
   fetchSettings,
+  updateSettings,
+  fetchDiscrepancies,
   fetchVoiceEngineStatus,
   extractShipment,
   createRecord,
@@ -157,11 +159,12 @@ export function App() {
   // Load database state from SQLite
   const loadInitialData = useCallback(async () => {
     try {
-      const [recordsRes, statsRes, actRes, setRes, voiceRes] = await Promise.all([
+      const [recordsRes, statsRes, actRes, setRes, discRes, voiceRes] = await Promise.all([
         fetchRecords({ limit: 100 }),
         fetchStats(),
         fetchActivityLogs(10),
         fetchSettings(),
+        fetchDiscrepancies().catch(() => null),
         fetchVoiceEngineStatus().catch(() => null)
       ]);
 
@@ -171,15 +174,14 @@ export function App() {
       setSettings(setRes);
       setVoiceEngineStatus(voiceRes);
 
-      if (setRes?.default_language) {
-        setLanguage(setRes.default_language);
+      if (discRes) {
+        setDiscrepancies(discRes);
+      } else {
+        const disc = recordsRes.records.filter(
+          (r) => r.status === 'Discrepancy' || r.missing_quantity > 0 || r.damaged_quantity > 0
+        );
+        setDiscrepancies(disc);
       }
-
-      // Discrepant records
-      const disc = recordsRes.records.filter(
-        (r) => r.status === 'Discrepancy' || r.missing_quantity > 0 || r.damaged_quantity > 0
-      );
-      setDiscrepancies(disc);
     } catch (err) {
       console.error('Error loading application data from SQLite:', err);
     }
@@ -444,9 +446,10 @@ export function App() {
               voiceEngineStatus={voiceEngineStatus}
               onUpdateSettings={async (updated) => {
                 try {
-                  await updateRecord('', updated);
+                  await updateSettings(updated);
                   await loadInitialData();
-                } catch {
+                } catch (err: any) {
+                  alert(`Settings update failed: ${err.message}`);
                   await loadInitialData();
                 }
               }}

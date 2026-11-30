@@ -45,6 +45,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   const [savedSuccess, setSavedSuccess] = useState(false);
 
+  React.useEffect(() => {
+    if (settings) {
+      setFormData({
+        warehouse_name: settings.warehouse_name || 'Bhiwandi Central Hub, WH-04',
+        default_language: settings.default_language || 'en-IN',
+        user_display_name: settings.user_display_name || 'Ravi Kumar',
+        user_role: settings.user_role || 'Warehouse Staff',
+        date_format: settings.date_format || 'DD/MM/YYYY',
+        number_format: settings.number_format || 'en-IN'
+      });
+    }
+  }, [settings]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onUpdateSettings(formData);

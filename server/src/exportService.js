@@ -21,12 +21,20 @@ export function generateExcelReport(records, options = {}) {
     'Received Qty': r.received_quantity,
     'Missing Qty': r.missing_quantity,
     'Damaged Qty': r.damaged_quantity,
-    'Discrepancy Type': r.discrepancy_type.replace(/_/g, ' ').toUpperCase(),
+    'Discrepancy Type': (r.discrepancy_type || 'none').replace(/_/g, ' ').toUpperCase(),
     'Status': r.status,
     'Notes / Remarks': r.notes || ''
   }));
 
-  const worksheet = XLSX.utils.json_to_sheet(rows);
+  const headers = [
+    'S.No', 'Record Number', 'Consignment ID', 'Receiving Date', 'Product Name',
+    'Supplier / Vendor', 'Expected Qty', 'Received Qty', 'Missing Qty',
+    'Damaged Qty', 'Discrepancy Type', 'Status', 'Notes / Remarks'
+  ];
+
+  const worksheet = rows.length > 0
+    ? XLSX.utils.json_to_sheet(rows)
+    : XLSX.utils.aoa_to_sheet([headers]);
 
   // Set column widths for readability
   worksheet['!cols'] = [
@@ -90,7 +98,7 @@ export function generateCsvReport(records) {
     csvRows.push(row.join(','));
   }
 
-  return csvRows.join('\r\n');
+  return '\uFEFF' + csvRows.join('\r\n');
 }
 
 function escapeCsv(val) {
